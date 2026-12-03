@@ -8185,7 +8185,15 @@ const PLAN = (() => {
         general: ['탭 한 번으로 바로 보기', ['이번 달 안에 돈 들어올 일이 있을까?', '3개월 안에 그 사람에게 연락이 올까?', '올해 안에 좋은 일 제안이 올까?']]
       };
       const U = new URLSearchParams(location.search);
-      let from = U.get('start') || ({ '888hz': 'money', '528hz': 'love' })[U.get('utm_content') || ''] || '';
+      // 2026-12-04 타로앱 사업부(대표 버튼 OK): 영상 링크 ?q=contact 등으로 질문을 채워 바로 카드 뽑기. utm_content 는 '528hz_1204'처럼 앞부분만 맞아도 인식
+      const DQ = {
+        contact: ['love', '3개월 안에 그 사람에게 연락이 올까?'], mind: ['love', '그 사람은 지금 나를 어떻게 생각할까?'],
+        reunion: ['love', '우리 다시 연락할 수 있을까?'], xmas: ['love', '크리스마스 전에 그 사람에게 연락이 올까?'],
+        money: ['money', '이번 달 안에 막혔던 돈이 풀릴까?'], newyear: ['general', '새해에 나에게 어떤 일이 찾아올까?']
+      };
+      const qRaw = (U.get('q') || '').trim().slice(0, 60), dq = DQ[qRaw];
+      const uc = (U.get('utm_content') || '').toLowerCase();
+      let from = U.get('start') || (uc.startsWith('888hz') ? 'money' : uc.startsWith('528hz') ? 'love' : '') || (dq ? dq[0] : '');
       try { if (from) sessionStorage.setItem('rodeo_start', from); else from = sessionStorage.getItem('rodeo_start') || ''; } catch (e) {}
       const key = QS[from] ? from : 'general', [hi, qs] = QS[key];
       if (!document.getElementById('qs-box')) document.getElementById('sp-pick').insertAdjacentHTML('afterend', `<div class="qs-box" id="qs-box"><p>${esc(hi)}</p><div class="qs-chips">${qs.map(q => `<button type="button" data-qs="${esc(q)}">${esc(q)}</button>`).join('')}</div></div>`);
@@ -8195,6 +8203,14 @@ const PLAN = (() => {
         if (typeof BETA !== 'undefined') BETA.track('quick_start', { topic: key, from: from || 'none' });
         const three = document.querySelector('#sp-pick [data-sp="three"]'); if (three) three.click();
       });
+      // 딥링크: 질문을 채우고 3장 기본으로 바로 시작 (한 번만. 새로고침·뒤로가기로 다시 시작하지 않게 주소에서 q 를 지움)
+      const qText = dq ? dq[1] : qRaw;
+      if (qText) {
+        try { const u = new URL(location.href); u.searchParams.delete('q'); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch (e) {}
+        inp.value = qText; relabel();
+        if (typeof BETA !== 'undefined') BETA.track('deep_link', { q: dq ? qRaw : 'custom', topic: key, src: U.get('utm_source') || 'none', content: uc || 'none' });
+        setTimeout(() => { const three = document.querySelector('#sp-pick [data-sp="three"]'); if (three && !document.getElementById('mb-hero').hidden) three.click(); }, 350);
+      }
     } catch (e) { /* 칩이 없어도 앱은 그대로 */ }
   }
 
