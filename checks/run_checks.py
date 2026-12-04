@@ -14,7 +14,7 @@ import websocket
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SITE_PORT, CDP_PORT = 8640, 9333
-MAIN_SKIP = set()  # 12/4 '본앱도 올려'로 말투·초대·딥링크 모두 본앱에 있음
+MAIN_SKIP = {'stock'}  # 투자 마음가짐은 대표 OK 전까지 dev 에만  # 12/4 '본앱도 올려'로 말투·초대·딥링크 모두 본앱에 있음
 
 
 def serve():
@@ -89,6 +89,7 @@ def main():
             ('nx', None, free, -1),
             ('deeplink', None, free, -1),
             ('pwa', None, free, -1),
+            ('stock', None, free, -1),
             ('tone', None, free, -1),
             ('invite', None, free, -1),
         ]
@@ -96,6 +97,7 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
+            if name == 'stock' and not a.dev: continue
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']

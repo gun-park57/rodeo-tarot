@@ -192,5 +192,36 @@
     return { name: 'pwa', ok: !!ok && !errs().length, notes, errs: errs() };
   }
 
-  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa };
+  /* 투자 마음가짐(옛 종목) 주제: 법무검토_1208 §10 — 가격 방향·매매 시점·종목 평가·수익률 금지 */
+  const STOCK_BAN = /(오르|올라|오를|내리는|내릴|떨어|상승|하락|급등|폭등|반등|주가|시세|매수|매도|사세요|파세요|손절|익절|물타기|타이밍|수익|대박|호재|악재|차익|반드시|확실히|무조건)/;
+  async function stock() {
+    const notes = [], bad = [];
+    const T = TONE_(), tones = T ? T.list().map(x => x.key) : ['basic'];
+    for (const tn of tones) {
+      if (T) await T.set(tn, false);
+      for (const c0 of FULL_TAROT_DECK) for (const rev of [false, true]) {
+        const s = topicLine(Object.assign({}, c0, { isReversed: rev, lucky: false }), 'stock');
+        if (!s || STOCK_BAN.test(s)) bad.push(`${tn}/${c0.id}${rev ? '역' : ''}: ${s}`);
+      }
+    }
+    if (T) await T.set('basic', false);
+    notes.push(`카드 문장 ${tones.length}말투 × 156 검사`);
+    const q = '삼성전자 3개월 안에 오를까?';
+    notes.push('주제 분류: ' + topicKey(q));
+    const r = await reading('three', q, 3);
+    // 카드 백과(더 알아보기 · 이런 사람 · 키워드)는 카드 일반 뜻이라 제외하고, 답·풀이·조언만 본다
+    const cl = document.getElementById('chat-stream').cloneNode(true);
+    cl.querySelectorAll('.st-more, [class^="dd-"], [class*=" dd-"], details').forEach(x => x.remove());
+    document.body.appendChild(cl); cl.style.cssText = 'position:absolute;left:-9999px;width:375px';
+    const txt = cl.innerText.split(q).join(''); cl.remove();
+    const m = txt.match(new RegExp(STOCK_BAN.source, 'g')) || [];
+    const ctx = m.length ? [...new Set(m)].map(w => { const i = txt.indexOf(w); return txt.slice(Math.max(0, i - 20), i + 15).replace(/\s+/g, ' '); }) : [];
+    notes.push(`풀이 화면 금지어 ${m.length}개` + (ctx.length ? ' — ' + ctx.join(' / ') : ''));
+    notes.push('고정 문구: ' + (txt.includes('투자 조언이나 종목 추천이 아니에요') ? '있음' : '없음'));
+    const tq = txt.match(/첫 변화는|안에 충분히 가능|안에 가능성은|안에 바뀔 여지|안엔 빠듯/g) || [];
+    notes.push(`시기 답 ${tq.length}개`);
+    return { name: 'stock', ok: r.ok && bad.length === 0 && !m.length && !tq.length && topicKey(q) === 'stock' && txt.includes('투자 조언이나 종목 추천이 아니에요') && !errs().length, notes: notes.concat(bad.slice(0, 20)), errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa, stock };
 })();
