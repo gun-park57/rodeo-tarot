@@ -161,5 +161,36 @@
     return { name: 'deeplink', ok: !!sh && inp && inp.value === '3개월 안에 그 사람에게 연락이 올까?' && noQ && !errs().length, notes, errs: errs() };
   }
 
-  window.__T = { matrix, biz, nx, tone, invite, deeplink };
+  async function pwa() {
+    if (typeof PWA === 'undefined') return { name: 'pwa', ok: false, notes: ['홈 화면 기능 없음'], errs: errs() };
+    const notes = [];
+    const ml = $('link[rel="manifest"]');
+    let man = null; try { man = await (await fetch(ml.href)).json(); } catch (e) { /* 아래에서 실패 */ }
+    const icons = man ? await Promise.all(man.icons.map(async i => (await fetch(new URL(i.src, ml.href))).ok)) : [];
+    notes.push(`매니페스트: ${man ? man.name + ' / ' + man.display : '없음'} · 아이콘 ${icons.filter(Boolean).length}/${icons.length}`);
+    const touch = $('link[rel="apple-touch-icon"]'); const tOk = touch ? (await fetch(touch.href)).ok : false;
+    const sw = (await fetch(new URL('sw.js', location.href))).ok;
+    notes.push(`아이폰 아이콘=${tOk} 서비스워커 파일=${sw}`);
+    const visit = JSON.parse(localStorage.getItem('rodeo_visit_v1') || 'null');
+    notes.push('방문 기록: ' + JSON.stringify(visit));
+    const row = await until(() => $('#pwa-row'), 4000);
+    PWA.showBar('test');
+    const bar = await until(() => $('#pwa-bar'), 2000);
+    if (bar) bar.querySelector('.pb-go').click();
+    const sh = await until(() => $('#pwa-sheet'), 2000);
+    const steps = sh ? sh.querySelectorAll('li').length : 0;
+    notes.push(`더보기 메뉴=${!!row} 안내 바=${!!bar} 안내 그림 단계=${steps}`);
+    if (sh) sh.querySelector('.ps-ok').click();
+    const closed = !$('#pwa-sheet');
+    // 한 번 보여 준 뒤 닫기(✕) → 3일 쉼
+    localStorage.setItem('rodeo_pwa_v1', JSON.stringify({ shown: 1 })); PWA.showBar('test2');
+    const b2 = await until(() => $('#pwa-bar'), 1500); if (b2) b2.querySelector('.pb-x').click();
+    PWA.showBar('test3'); await W(300);
+    const snoozed = !$('#pwa-bar');
+    notes.push(`알겠어요로 닫힘=${closed} 닫은 뒤 다시 안 뜸=${snoozed}`);
+    const ok = man && man.name === '달빛 타로' && man.display === 'standalone' && icons.length && icons.every(Boolean) && tOk && sw && visit && visit.n >= 1 && row && bar && steps === 3 && closed && snoozed;
+    return { name: 'pwa', ok: !!ok && !errs().length, notes, errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa };
 })();

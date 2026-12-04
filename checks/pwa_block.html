@@ -1,0 +1,159 @@
+<style>
+/* 홈 화면에 추가 (2026-12-04 타로앱 사업부, 대표 지적 "다시 들어가려면 유튜브 고정댓글로 또 들어가야 해") */
+.pwa-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 9998; max-width: 456px; margin: 0 auto; display: flex; gap: 10px; align-items: center; padding: 12px 12px 12px 14px; border-radius: 16px; background: #1B1014; border: 1px solid rgba(201,164,106,.5); box-shadow: 0 10px 30px rgba(0,0,0,.45); color: #F3E9E2; font-size: 13.5px; line-height: 1.4; animation: pwaUp .35s ease-out; }
+.pwa-bar b { color: var(--brass-hi, #E6C98D); }
+.pwa-bar .pb-go { flex: none; padding: 10px 12px; border-radius: 12px; border: 0; background: var(--brass, #C9A46A); color: #1B1014; font-weight: 800; font-size: 13.5px; cursor: pointer; }
+.pwa-bar .pb-x { flex: none; width: 28px; height: 28px; border: 0; background: transparent; color: #9A8F88; font-size: 18px; cursor: pointer; }
+@keyframes pwaUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pwa-sheet { position: fixed; inset: 0; z-index: 9999; background: rgba(8,4,8,.65); display: flex; align-items: flex-end; justify-content: center; }
+.pwa-sheet .ps-box { width: 100%; max-width: 480px; background: #1B1014; border-top: 1px solid rgba(201,164,106,.4); border-radius: 20px 20px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom)); color: #F3E9E2; }
+.pwa-sheet h3 { margin: 0 0 4px; font-size: 17px; color: var(--brass-hi, #E6C98D); }
+.pwa-sheet .ps-s { margin: 0 0 12px; font-size: 12.5px; color: #B9A9A0; }
+.pwa-sheet ol { margin: 0; padding: 0; list-style: none; counter-reset: st; }
+.pwa-sheet li { counter-increment: st; display: flex; align-items: center; gap: 12px; padding: 12px; margin-top: 8px; border-radius: 14px; border: 1px solid rgba(201,164,106,.25); font-size: 14.5px; }
+.pwa-sheet li::before { content: counter(st); flex: none; width: 24px; height: 24px; border-radius: 50%; background: rgba(201,164,106,.18); color: var(--brass-hi, #E6C98D); font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; }
+.pwa-sheet li .tx { flex: 1; }
+.pwa-sheet li .ic { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: #F3E9E2; color: #0A6CFF; }
+.pwa-sheet li .ic.dark { background: #2A1F24; color: #F3E9E2; font-size: 20px; font-weight: 800; }
+.pwa-sheet .ps-ok { display: block; width: 100%; margin-top: 14px; padding: 13px; border-radius: 14px; border: 0; background: var(--brass, #C9A46A); color: #1B1014; font-weight: 800; font-size: 15px; cursor: pointer; }
+.pwa-sheet .ps-arrow { position: fixed; bottom: calc(6px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); font-size: 30px; color: var(--brass-hi, #E6C98D); animation: pwaBob 1s ease-in-out infinite; pointer-events: none; }
+@keyframes pwaBob { 50% { transform: translate(-50%, 6px); } }
+</style>
+<script>
+/* 홈 화면에 추가 + 홈 화면에서 열림·재방문 측정 (2026-12-04 타로앱 사업부)
+ * - 안드로이드 크롬: 설치 창(beforeinstallprompt)을 첫 풀이 뒤에 띄움
+ * - 아이폰 사파리: '공유 → 홈 화면에 추가' 그림 안내
+ * - 유튜브·카톡 같은 앱 안 브라우저: '브라우저로 열기' 먼저 안내(카톡은 바로 열기 버튼)
+ * - 안내 바는 풀이가 끝난 뒤 한 번, 닫으면 3일 쉼, 최대 3번. 홈 화면에서 연 사람에겐 안 보임
+ * GA4: app_open(mode), return_visit(gap_days·n·mode), pwa_bar_show, pwa_add_click(how), pwa_prompt_result(outcome), pwa_installed, pwa_guide(os·inapp) */
+const PWA = (() => {
+  const ua = navigator.userAgent || '';
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  const inapp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|YouTube|DaumApps|everytimeApp|; wv\)/i.test(ua) || (ios && !/Safari\//.test(ua));
+  const kakao = /KAKAOTALK/i.test(ua);
+  const T = (n, p) => { if (typeof BETA !== 'undefined') BETA.track(n, Object.assign({ mode: standalone() ? 'home' : 'browser' }, p || {})); };
+  const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = day(new Date());
+  const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+  const put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* 무시 */ } };
+  let deferred = null;
+
+  // 서비스워커: 첫 화면을 보관해 홈 화면 앱이 바로 열리게
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* 없어도 앱은 그대로 */ }));
+  }
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { T('pwa_installed'); const s = get('rodeo_pwa_v1', {}); s.done = 1; put('rodeo_pwa_v1', s); hideBar(); });
+
+  // 측정: 이번 세션이 홈 화면에서 열렸는지, 다른 날 다시 왔는지
+  try {
+    if (!sessionStorage.getItem('rodeo_open_seen')) {
+      sessionStorage.setItem('rodeo_open_seen', '1');
+      T('app_open');
+      const v = get('rodeo_visit_v1', null);
+      if (!v) put('rodeo_visit_v1', { first: today, last: today, n: 1 });
+      else if (v.last !== today) {
+        const gap = Math.round((new Date(today) - new Date(v.last)) / 864e5);
+        v.n = (v.n || 1) + 1; v.last = today; put('rodeo_visit_v1', v);
+        T('return_visit', { gap_days: gap, n: v.n });
+      }
+    }
+  } catch (e) { /* 무시 */ }
+
+  function canShow() {
+    if (standalone()) return false;
+    const s = get('rodeo_pwa_v1', {});
+    if (s.done || (s.shown || 0) >= 3) return false;
+    if (s.snooze && today < s.snooze) return false;
+    return true;
+  }
+  function hideBar() { const b = document.getElementById('pwa-bar'); if (b) b.remove(); }
+  function showBar(why) {
+    if (!canShow() || document.getElementById('pwa-bar')) return;
+    const s = get('rodeo_pwa_v1', {}); s.shown = (s.shown || 0) + 1; put('rodeo_pwa_v1', s);
+    document.body.insertAdjacentHTML('beforeend', `<div class="pwa-bar" id="pwa-bar" role="dialog" aria-label="홈 화면에 추가"><div>🌙 <b>홈 화면에 추가</b>해 두면<br>다음엔 유튜브 안 거치고 바로 열려요</div><button type="button" class="pb-go">추가하기</button><button type="button" class="pb-x" aria-label="닫기">✕</button></div>`);
+    const bar = document.getElementById('pwa-bar');
+    bar.querySelector('.pb-go').addEventListener('click', () => { hideBar(); add('bar'); });
+    bar.querySelector('.pb-x').addEventListener('click', () => {
+      const t = new Date(); t.setDate(t.getDate() + 3); const s2 = get('rodeo_pwa_v1', {}); s2.snooze = day(t); put('rodeo_pwa_v1', s2);
+      T('pwa_bar_close'); hideBar();
+    });
+    T('pwa_bar_show', { why });
+  }
+
+  const SHARE_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
+  const PLUS_SVG = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+  function sheet(title, sub, steps, extra, arrow) {
+    const old = document.getElementById('pwa-sheet'); if (old) old.remove();
+    document.body.insertAdjacentHTML('beforeend', `<div class="pwa-sheet" id="pwa-sheet"><div class="ps-box"><h3>${title}</h3><p class="ps-s">${sub}</p><ol>${steps.map(s => { const i = s.indexOf('<span class="ic'); return `<li><span class="tx">${i < 0 ? s : s.slice(0, i)}</span>${i < 0 ? '' : s.slice(i)}</li>`; }).join('')}</ol>${extra || ''}<button type="button" class="ps-ok">알겠어요</button></div>${arrow ? '<div class="ps-arrow">⬇</div>' : ''}</div>`);
+    const el = document.getElementById('pwa-sheet');
+    el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('ps-ok')) el.remove(); });
+    const k = el.querySelector('[data-kakao]');
+    if (k) k.addEventListener('click', () => { T('pwa_add_click', { how: 'kakao_external' }); location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); });
+  }
+  async function add(from) {
+    if (standalone()) { if (typeof BETA !== 'undefined') BETA.toast('이미 홈 화면 앱으로 열었어요 🌙'); return; }
+    if (deferred) {
+      const ev = deferred; deferred = null;
+      try {
+        await ev.prompt();
+        T('pwa_add_click', { how: 'prompt', from });
+        const r = await ev.userChoice; T('pwa_prompt_result', { outcome: r.outcome });
+        if (r.outcome === 'accepted') { const s = get('rodeo_pwa_v1', {}); s.done = 1; put('rodeo_pwa_v1', s); }
+        return;
+      } catch (e) { /* 설치 창이 안 뜨면 아래 그림 안내로 */ }
+    }
+    const os = ios ? 'ios' : android ? 'android' : 'pc';
+    T('pwa_add_click', { how: 'guide', from }); T('pwa_guide', { os, inapp: inapp ? 1 : 0 });
+    if (inapp && kakao) {
+      sheet('먼저 브라우저로 열어 주세요', '카카오톡 안에서는 홈 화면에 추가가 안 돼요.', [
+        '아래 버튼을 눌러 브라우저로 열기',
+        ios ? `화면 아래 공유 버튼 누르기 <span class="ic">${SHARE_SVG}</span>` : '오른쪽 위 ⋮ 메뉴 누르기',
+        `<b>홈 화면에 추가</b> 누르기 <span class="ic">${PLUS_SVG}</span>`
+      ], '<button type="button" class="ps-ok" data-kakao="1" style="background:#FEE500">브라우저로 열기</button>');
+    } else if (inapp) {
+      sheet('먼저 브라우저로 열어 주세요', '유튜브 같은 앱 안에서는 홈 화면에 추가가 안 돼요.', ios ? [
+        `화면 구석의 <b>Safari로 열기</b> 또는 나침반 아이콘 누르기 <span class="ic dark">🧭</span>`,
+        `Safari에서 아래 공유 버튼 누르기 <span class="ic">${SHARE_SVG}</span>`,
+        `<b>홈 화면에 추가</b> 누르기 <span class="ic">${PLUS_SVG}</span>`
+      ] : [
+        `오른쪽 위 <b>⋮</b> 메뉴 누르기 <span class="ic dark">⋮</span>`,
+        '<b>Chrome으로 열기</b> (또는 브라우저로 열기) 누르기',
+        `열린 크롬에서 <b>⋮ → 홈 화면에 추가</b> 누르기 <span class="ic">${PLUS_SVG}</span>`
+      ]);
+    } else if (ios) {
+      sheet('홈 화면에 달빛 타로 추가하기', '두 번만 누르면 앱처럼 바로 열려요.', [
+        `화면 아래 <b>공유 버튼</b> 누르기 <span class="ic">${SHARE_SVG}</span>`,
+        `메뉴를 조금 내려 <b>홈 화면에 추가</b> 누르기 <span class="ic">${PLUS_SVG}</span>`,
+        '오른쪽 위 <b>추가</b> 누르면 끝'
+      ]);
+    } else {
+      sheet('홈 화면에 달빛 타로 추가하기', '앱처럼 바로 열려요.', [
+        `오른쪽 위 <b>⋮</b> 메뉴 누르기 <span class="ic dark">⋮</span>`,
+        `<b>홈 화면에 추가</b> 또는 <b>앱 설치</b> 누르기 <span class="ic">${PLUS_SVG}</span>`,
+        '<b>추가</b> 누르면 끝'
+      ]);
+    }
+  }
+
+  // 첫 풀이(종합 풀이 제목)가 나오고 6초 뒤 안내 바 — 읽는 중엔 방해하지 않게
+  let armed = false;
+  new MutationObserver(() => {
+    if (armed || !document.querySelector('.rp-title')) return;
+    armed = true; setTimeout(() => showBar('reading'), 6000);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+
+  // 더보기 목록에 상시 메뉴
+  (function mount() {
+    if (standalone()) return;
+    const list = document.querySelector('.mb-list'); if (!list) { setTimeout(mount, 300); return; }
+    if (document.getElementById('pwa-row')) return;
+    list.insertAdjacentHTML('afterbegin', '<button type="button" class="mb-row" id="pwa-row" style="text-align:left;cursor:pointer"><b>📲 홈 화면에 추가</b><span>다음엔 바로 열려요</span></button>');
+    document.getElementById('pwa-row').addEventListener('click', () => add('menu'));
+  })();
+
+  return { add, showBar, standalone, info: () => ({ ios, android, inapp, kakao, prompt: !!deferred }) };
+})();
+</script>

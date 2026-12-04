@@ -4,6 +4,7 @@
 
   python checks/run_checks.py            # 미리보기 검사
   python checks/run_checks.py --main     # 본앱 검사
+  python checks/run_checks.py --dev      # 새 작업(dev/) 검사 — 통과 후 미리보기로 옮긴다
 하나라도 실패하면 종료 코드 1 → 올리지 않는다.
 """
 import argparse, json, os, shutil, socket, subprocess, sys, tempfile, threading, time, urllib.request
@@ -56,9 +57,9 @@ try { const d = new Date(); if (%d >= 0) localStorage.setItem('rodeo_quota_v1', 
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--main', action='store_true'); ap.add_argument('--only'); ap.add_argument('--debug', action='store_true'); ap.add_argument('--break-hold', action='store_true', help='검사기 자체 점검: 읽기 고정을 일부러 끔(실패해야 정상)')
+    ap = argparse.ArgumentParser(); ap.add_argument('--main', action='store_true'); ap.add_argument('--dev', action='store_true'); ap.add_argument('--only'); ap.add_argument('--debug', action='store_true'); ap.add_argument('--break-hold', action='store_true', help='검사기 자체 점검: 읽기 고정을 일부러 끔(실패해야 정상)')
     a = ap.parse_args()
-    page = '' if a.main else 'preview/'
+    page = '' if a.main else 'dev/' if a.dev else 'preview/'
     srv = serve()
     prof = tempfile.mkdtemp(prefix='taro_chk_')
     edge = subprocess.Popen([EDGE, '--headless=new', f'--remote-debugging-port={CDP_PORT}', f'--user-data-dir={prof}',
@@ -87,6 +88,7 @@ def main():
             ('biz', None, free, -1),
             ('nx', None, free, -1),
             ('deeplink', None, free, -1),
+            ('pwa', None, free, -1),
             ('tone', None, free, -1),
             ('invite', None, free, -1),
         ]
@@ -94,6 +96,7 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
+            if name == 'pwa' and not a.dev: continue  # 홈 화면 기능은 아직 dev 에만
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']
