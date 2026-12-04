@@ -13,6 +13,7 @@ import websocket
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SITE_PORT, CDP_PORT = 8640, 9333
+MAIN_SKIP = {'tone', 'invite'}  # 본앱에 아직 없는 기능(대표 12/4: 딥링크만 본앱)
 
 
 def serve():
@@ -85,16 +86,19 @@ def main():
             ('matrix', {'label': '5장(재회)·무료 소진', 'spread': 'five', 'q': '그 사람이랑 재회할 수 있을까?', 'n': 5}, stage2, 3),
             ('biz', None, free, -1),
             ('nx', None, free, -1),
+            ('deeplink', None, free, -1),
             ('tone', None, free, -1),
             ('invite', None, free, -1),
         ]
         boot_id = None
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
+            if a.main and name in MAIN_SKIP: continue
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']
-            c.call('Page.navigate', url=base + '?v=chk' + str(int(time.time())))
+            q = '&q=contact&utm_source=yt&utm_content=528hz_test' if name == 'deeplink' else ''
+            c.call('Page.navigate', url=base + '?v=chk' + str(int(time.time())) + q)
             t0 = time.time()
             while time.time() - t0 < 20:
                 try:

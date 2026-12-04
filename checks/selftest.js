@@ -152,5 +152,14 @@
     return { name: 'invite', ok: okLink && g1 > 0 && g2 === 0 && b1 === b0 + g1 && !errs().length, notes, errs: errs() };
   }
 
-  window.__T = { matrix, biz, nx, tone, invite };
+  async function deeplink() {
+    // ?q=contact&utm_content=528hz_test 로 열렸을 때: 질문이 채워지고 섞기 화면으로 바로 가고, 주소에서 q 가 지워져야 함
+    const sh = await until(() => $('#btn-shuffle'), 8000);
+    const inp = $('#mb-input');
+    const noQ = !new URLSearchParams(location.search).has('q');
+    const notes = [`섞기 화면=${!!sh} 질문="${inp ? inp.value : ''}" 주소 q 지움=${noQ}`];
+    return { name: 'deeplink', ok: !!sh && inp && inp.value === '3개월 안에 그 사람에게 연락이 올까?' && noQ && !errs().length, notes, errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite, deeplink };
 })();
