@@ -96,7 +96,6 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
-            if name == 'pwa' and not a.dev: continue  # 홈 화면 기능은 아직 dev 에만
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']
