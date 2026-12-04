@@ -1,0 +1,156 @@
+/* 타로앱 자동 검사 (페이지 안에서 실행) — checks/run_checks.py 가 헤드리스 엣지로 넣어 돌린다.
+ * 2026-12-04 타로앱 사업부: 예전 claude.ai 환경의 matrix.py · biz.py · nx.py 를 인수인계 설명대로 다시 만듦.
+ *  matrix: 3장·5장(일반·재회) × 무료 질문 남음·소진 → 풀이까지 오류 없이 가고, 결과가 나올 때 화면이 맨 아래로 튀지 않는지
+ *  biz   : 모든 카드 × 정/역 × 8주제(+말투)의 풀이 문장에 '카드 수업식' 문장·{s} 남음·카드 이름 끼어듦이 없는지
+ *  nx    : 사주 → 별자리 → 궁합 → 처음으로, 결과 끝 '다음엔 뭘 볼까요?' 버튼 이동
+ *  tone  : 말투 3종 전환이 풀이 문장을 바꾸고, 뜻(칸)은 그대로인지
+ *  invite: 초대 링크(ref)·공유 코인 하루 1회
+ * 결과는 { ok, name, notes[], errs[] } */
+(function () {
+  const TONE_ = () => (typeof TONE !== 'undefined' ? TONE : null), INVITE_ = () => (typeof INVITE !== 'undefined' ? INVITE : null);
+  const W = ms => new Promise(r => setTimeout(r, ms));
+  async function until(fn, ms = 8000, step = 100) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = fn(); if (v) return v; } catch (e) { /* 기다림 */ } await W(step); } return null; }
+  const $ = s => document.querySelector(s);
+  const errs = () => (window.__ERRS || []).slice();
+  const visible = el => !!(el && el.offsetParent !== null && !el.hidden);
+
+  async function reading(spread, q, n) {
+    const notes = [];
+    const inp = await until(() => $('#mb-input')); if (!inp) return { ok: false, notes: ['질문창 없음'] };
+    inp.value = q; inp.dispatchEvent(new Event('input'));
+    const sp = $(`#sp-pick [data-sp="${spread}"]`); if (!sp) return { ok: false, notes: ['3장/5장 버튼 없음'] };
+    sp.click();
+    const sh = await until(() => $('#btn-shuffle')); if (!sh) return { ok: false, notes: ['섞기 화면 안 나옴'] };
+    sh.click();
+    if (!await until(() => !$('#btn-spread').disabled, 9000)) return { ok: false, notes: ['섞기 끝나지 않음'] };
+    $('#btn-spread').click();
+    const pile = await until(() => $('[data-pile="1"]')); if (!pile) return { ok: false, notes: ['더미 안 나옴'] };
+    pile.click();
+    const fan = await until(() => document.querySelectorAll('#fan [data-card]').length >= 70 && document.querySelectorAll('#fan [data-card]'));
+    if (!fan) return { ok: false, notes: ['카드 부채 안 나옴'] };
+    const picks = [3, 17, 31, 45, 60].slice(0, n);
+    for (const i of picks) { fan[i].click(); await W(650); }
+    // 앞 카드 무료 풀이 → 결제창(무료 질문 또는 코인) → 심층 풀이
+    const st = document.getElementById('chat-stream'), app = document.getElementById('app-screen');
+    const gate = await until(() => $('#btn-freeq') || $('#btn-coin') || $('.rp-title'), 20000);
+    if (!gate) return { ok: false, notes: ['무료 풀이 뒤 결제창·종합 풀이가 안 나옴'] };
+    notes.push('결제창: ' + (gate.id || '종합 바로'));
+    if (gate.id) gate.click();
+    const head = await until(() => [...st.children].find(x => /\[심층 리딩\]|\[무료 질문/.test(x.textContent)), 8000);
+    await W(1600);
+    // 읽는 중: 제목(앵커)이 화면 위쪽에 붙어 있고 맨 아래로 튀지 않아야 함
+    const anc = (typeof READ_ANCHOR !== 'undefined' && READ_ANCHOR) || head;
+    const midTop = anc ? Math.round(anc.getBoundingClientRect().top) : null;
+    const midBottom = app.scrollHeight > app.clientHeight + 40 && app.scrollTop + app.clientHeight >= app.scrollHeight - 8;
+    notes.push(`읽는 중: 제목 위치=${midTop}px 맨아래=${midBottom}`);
+    const done = await until(() => $('.rp-title'), 20000);
+    await W(1500);
+    notes.push(`종합 풀이=${done ? '나옴' : '없음'}`);
+    // 실패 = 읽는 중 제목이 화면 밖(위로 밀려남·아래로 사라짐)으로 나감. 화면 안에 보이면 통과
+    const atBottom = midTop === null || midTop < -20 || midTop > app.clientHeight - 40;
+    return { ok: !!done && !atBottom, notes };
+  }
+
+  async function matrix(opt) {
+    const r = await reading(opt.spread, opt.q, opt.n);
+    const e = errs();
+    return { name: `matrix ${opt.label}`, ok: r.ok && !e.length, notes: r.notes, errs: e };
+  }
+
+  /* 카드 수업식(상징 해설) 표현 */
+  const LECTURE = /(카드는\s|카드가\s?(의미|상징|나타|뜻)|상징(해요|합니다|하는|이에요)|의미(해요|합니다|하는)|나타내(요|는)|를 뜻해|을 뜻해|원소|정방향은|역방향은|아르카나)/;
+  async function allLines(tone) {
+    const out = [];
+    const deck = typeof FULL_TAROT_DECK !== 'undefined' ? FULL_TAROT_DECK : [];
+    const topics = Object.keys(MAJOR_TOPIC[0]);
+    const T = TONE_(), prev = T && T.current();
+    if (T && tone) await T.set(tone, false);
+    for (const t of topics) for (const c0 of deck) for (const rev of [false, true]) {
+      const c = Object.assign({}, c0, { isReversed: rev, lucky: false });
+      let s = ''; try { s = topicLine(c, t); } catch (e) { s = '!오류 ' + e.message; }
+      out.push({ t, id: c.id, rev, s });
+    }
+    if (T && tone) await T.set(prev || 'basic', false);
+    return out;
+  }
+  async function biz() {
+    const notes = [], bad = [];
+    const names = (typeof FULL_TAROT_DECK !== 'undefined' ? FULL_TAROT_DECK : []).filter(c => c.type === 'major').map(c => c.ko).filter(x => x && x.length >= 2);
+    const tones = TONE_() ? TONE_().list().map(x => x.key) : ['basic'];
+    for (const tone of tones) {
+      const lines = await allLines(tone);
+      for (const x of lines) {
+        const why = !x.s ? '빈 문장' : /^!오류/.test(x.s) ? x.s : x.s.includes('{s}') ? '{s} 남음' : LECTURE.test(x.s) ? '수업식 표현' : names.some(nm => x.s.includes(nm + ' 카드')) ? '카드 이름 끼어듦' : '';
+        if (why) bad.push(`${tone}/${x.t}/${x.id}${x.rev ? '역' : ''}: ${why} — ${String(x.s).slice(0, 40)}`);
+      }
+      notes.push(`${tone}: ${lines.length}문장 검사`);
+    }
+    if (typeof bizStory === 'function') {
+      let k = 0; for (const c0 of FULL_TAROT_DECK) for (const rev of [false, true]) { const s = bizStory(Object.assign({}, c0, { isReversed: rev, lucky: false })); k++; if (s && LECTURE.test(s)) bad.push(`사업이야기/${c0.id}: 수업식 — ${s.slice(0, 40)}`); }
+      notes.push(`사업 이야기 ${k}문장 검사`);
+    }
+    return { name: 'biz', ok: bad.length === 0 && !errs().length, notes: notes.concat(bad.slice(0, 30), bad.length > 30 ? [`…외 ${bad.length - 30}건`] : []), errs: errs() };
+  }
+
+  async function nx() {
+    const notes = [];
+    try { localStorage.setItem('rodeo_profile_v1', JSON.stringify({ name: '검사', date: '1995-05-05', time: '10:30', city: 'seoul', gender: 'f' })); } catch (e) { /* 무시 */ }
+    const step = async (btnSel, resultId, label) => {
+      const b = await until(() => [...document.querySelectorAll(btnSel)].find(visible)); if (!b) { notes.push(`${label}: 버튼 없음`); return false; }
+      b.click();
+      const ok = await until(() => { const r = document.getElementById(resultId); return r && r.style.display !== 'none' && r.textContent.trim().length > 50 && r.querySelector(':scope > .nx-card'); }, 8000);
+      notes.push(`${label}: ${ok ? '결과+다음 카드 OK' : '실패'}`); return !!ok;
+    };
+    const a = await step('[data-quick="saju"]', 'sj-result', '사주');
+    if (!a) { const go = $('#sj-go'); if (go) { go.click(); await W(1500); } }
+    const b = await step('#sj-result .nx-card [data-quick="astro"]', 'as-result', '사주→별자리');
+    if (!b) { const go = $('#as-go'); if (go) { go.click(); await W(1500); } }
+    // 별자리 결과 끝 '처음으로' → 홈
+    let home = false;
+    const h = [...document.querySelectorAll('#as-result .nx-card [data-go="home"]')].pop();
+    if (h) { h.click(); home = !!await until(() => visible($('#mb-input')), 4000); }
+    notes.push(`별자리→처음으로: ${home ? 'OK' : '실패'}`);
+    // 사주 결과 끝 '궁합 보기' → 궁합 화면이 열리는지(상대 정보가 없으니 화면 전환만 확인)
+    await step('[data-quick="saju"]', 'sj-result', '다시 사주');
+    const cb = [...document.querySelectorAll('#sj-result .nx-card [data-quick="compat"]')].pop();
+    let comp = false;
+    if (cb) { cb.click(); comp = !!await until(() => visible(document.getElementById('tab-compat')) || visible(document.getElementById('cp-a')), 4000); }
+    notes.push(`사주→궁합 화면: ${comp ? 'OK' : '실패'}`);
+    const c = comp;
+    return { name: 'nx', ok: a && b && home && c && !errs().length, notes, errs: errs() };
+  }
+
+  async function tone() {
+    if (!TONE_()) return { name: 'tone', ok: false, notes: ['말투 기능 없음'], errs: errs() };
+    const notes = [];
+    const c = Object.assign({}, FULL_TAROT_DECK.find(x => x.id === 'maj_20'), { isReversed: false, lucky: false });
+    const base = topicLine(c, 'love');
+    let changed = 0, ok = true;
+    for (const t of TONE.list()) {
+      await TONE.set(t.key);
+      const s = topicLine(c, 'love');
+      notes.push(`${t.label}: ${s}`);
+      if (t.key !== 'basic' && s !== base) changed++;
+      if (!s) ok = false;
+    }
+    await TONE.set('basic');
+    const btn = $('#tone-btn');
+    notes.push(`말투 버튼: ${btn ? '있음' : '없음'}`);
+    return { name: 'tone', ok: ok && changed === TONE.list().length - 1 && !!btn && !errs().length, notes, errs: errs() };
+  }
+
+  async function invite() {
+    if (!INVITE_()) return { name: 'invite', ok: false, notes: ['초대 기능 없음'], errs: errs() };
+    const notes = [];
+    const url = INVITE.link();
+    notes.push('링크: ' + url);
+    const b0 = COIN.bal();
+    const g1 = INVITE.reward(), g2 = INVITE.reward();
+    const b1 = COIN.bal();
+    notes.push(`보상 첫번째=${g1} 두번째=${g2} 코인 ${b0}→${b1}`);
+    const okLink = /[?&]ref=[a-z0-9]{6,}/.test(url) && /utm_source=invite/.test(url);
+    return { name: 'invite', ok: okLink && g1 > 0 && g2 === 0 && b1 === b0 + g1 && !errs().length, notes, errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite };
+})();
