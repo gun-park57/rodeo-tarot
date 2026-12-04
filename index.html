@@ -8140,6 +8140,7 @@ const PLAN = (() => {
     if (hero && !document.getElementById('beta-strip')) hero.insertAdjacentHTML('afterbegin', `<div class="beta-strip" id="beta-strip"><b>BETA</b><span>${QUOTA.unlimited() ? '선착순 <em>100명</em> 베타 테스터 · 모든 풀이 무료' : `베타 기간 한정 무료 · 하루 질문 <em>${QUOTA.max()}개</em>`}</span></div>`);
     if (hero && !document.getElementById('mb-legal')) hero.insertAdjacentHTML('beforeend', `<div class="mb-legal" id="mb-legal">
       <p>재미로 보는 <b>오락용 콘텐츠</b>예요. 결과를 보장하지 않아요.</p>
+      <p>풀이 문장은 AI의 도움을 받아 미리 써 둔 글이에요. 전문 상담이 아니에요.</p>
       <p>방문 통계는 익명으로만 모아요. 이름·생년월일·사진은 서버로 보내지 않아요.</p>
       <a href="https://www.youtube.com/@dalbit_tarot_kr" target="_blank" rel="noopener">🌙 유튜브 「달빛 타로 주파수」 × 압구정 로데오 타로</a>
     </div>`);
@@ -8374,7 +8375,143 @@ const PLAN = (() => {
 .nx-card .nx-s { margin: 0 0 10px; font-size: 13.5px; color: var(--sub, #B9A9A0); line-height: 1.5; }
 .nx-card button { display: block; width: 100%; margin-top: 8px; padding: 14px 12px; border-radius: 12px; border: 1px solid rgba(201,164,106,.5); background: transparent; color: var(--text, #F3E9E2); font-size: 15px; font-weight: 700; cursor: pointer; }
 .nx-card button.nx-main { background: var(--brass, #C9A46A); color: #1B1014; border: 0; }
+/* 말투 · 친구 초대 (2026-12-04 타로앱 사업부) */
+.tone-row { display: flex; justify-content: flex-end; margin: 0 4px 6px; }
+.tone-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(201,164,106,.45); background: rgba(201,164,106,.08); color: var(--brass-hi, #E6C98D); font-size: 12.5px; font-weight: 700; cursor: pointer; }
+.tone-sheet { position: fixed; inset: 0; z-index: 9999; background: rgba(8,4,8,.6); display: flex; align-items: flex-end; justify-content: center; }
+.tone-sheet .ts-box { width: 100%; max-width: 480px; background: #1B1014; border-top: 1px solid rgba(201,164,106,.4); border-radius: 20px 20px 0 0; padding: 18px 16px 22px; }
+.tone-sheet h3 { margin: 0 0 4px; font-size: 17px; color: var(--brass-hi, #E6C98D); }
+.tone-sheet .ts-s { margin: 0 0 12px; font-size: 12.5px; color: #B9A9A0; }
+.tone-sheet button.ts-opt { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 14px; border-radius: 14px; border: 1px solid rgba(201,164,106,.3); background: transparent; color: #F3E9E2; text-align: left; cursor: pointer; }
+.tone-sheet button.ts-opt.on { border-color: var(--brass, #C9A46A); background: rgba(201,164,106,.12); }
+.tone-sheet .ts-opt b { display: block; font-size: 15px; } .tone-sheet .ts-opt small { color: #B9A9A0; font-size: 12.5px; }
+.tone-sheet .ts-note { margin: 12px 0 0; font-size: 11px; color: #9A8FBD; line-height: 1.5; }
+.ai-label { margin: 10px 0 0; font-size: 11px; color: #9A8FBD; text-align: right; }
+.invite-btn { display: block; width: 100%; margin: 12px 0 0; padding: 12px; border-radius: 14px; border: 1px dashed rgba(201,164,106,.55); background: rgba(201,164,106,.06); color: #F3E9E2; font-size: 14px; font-weight: 700; cursor: pointer; }
+.invite-btn small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 500; color: #B9A9A0; }
 </style>
+<script>
+/* =========================================================
+ * 말투 3종 (2026-12-04, 대표 버튼 OK: 기본·쉬운 설명·신비, 매운맛 제외)
+ *  - 뜻(카드·주제·정/역 칸)은 로직 그대로, 문장만 말투별로 미리 써 둔 것으로 바꿔 끼움 (토큰 0원)
+ *  - 말투 문장: tones/easy.json · tones/mystic.json (Codex로 미리 생성 → 자동 검수 → 표본 검수)
+ *  - 고른 말투는 이 기기에 기억 (rodeo_tone_v1)
+ * ========================================================= */
+const TONE = (() => {
+  const KEY = 'rodeo_tone_v1';
+  const LIST = [
+    { key: 'basic', label: '기본', sub: '지금처럼 짧고 다정하게' },
+    { key: 'easy', label: '쉬운 설명', sub: '어려운 말 없이 한 줄씩 쉽게' },
+    { key: 'mystic', label: '신비', sub: '달빛 아래 이야기처럼 몽환적으로' }
+  ];
+  const cache = {}; let cur = 'basic', base = null;
+  const cfgSrc = (document.querySelector('script[src*="config.js"]') || {}).src || location.href;
+  const url = k => new URL('tones/' + k + '.json', cfgSrc).href; // 미리보기·본앱 모두 사이트 맨 위 tones/ 를 씀
+  function walk(fn) { // 풀이표의 모든 칸을 '주제|maj|번호|정역' 같은 키로 돌기
+    const topics = Object.keys(MAJOR_TOPIC[0] || {});
+    topics.forEach(t => {
+      MAJOR_TOPIC.forEach((m, n) => { if (m[t]) m[t].forEach((_, i) => fn(`${t}|maj|${n}|${i}`, v => (v === undefined ? m[t][i] : (m[t][i] = v)))); });
+      if (RANK_TOPIC[t]) Object.keys(RANK_TOPIC[t]).forEach(r => { const a = RANK_TOPIC[t][r]; if (Array.isArray(a)) a.forEach((_, i) => fn(`${t}|rank|${r}|${i}`, v => (v === undefined ? a[i] : (a[i] = v)))); });
+      if (typeof ACE_TOPIC !== 'undefined' && ACE_TOPIC[t]) Object.keys(ACE_TOPIC[t]).forEach(s => fn(`${t}|ace|${s}|0`, v => (v === undefined ? ACE_TOPIC[t][s] : (ACE_TOPIC[t][s] = v))));
+    });
+  }
+  function snapshot() { if (base) return; base = {}; walk((k, acc) => { base[k] = acc(); }); }
+  function apply(dict) { walk((k, acc) => { acc((dict && dict[k]) || base[k]); }); }
+  function setSync(k) { snapshot(); if (k !== 'basic' && !cache[k]) return false; cur = k; apply(k === 'basic' ? base : cache[k]); return true; }
+  async function set(k, save) {
+    if (!LIST.some(x => x.key === k)) k = 'basic';
+    snapshot();
+    if (k !== 'basic' && !cache[k]) { try { const r = await fetch(url(k)); cache[k] = await r.json(); } catch (e) { if (typeof BETA !== 'undefined') BETA.toast('말투를 불러오지 못했어요. 기본 말투로 볼게요'); k = 'basic'; } }
+    setSync(k);
+    if (save !== false) { try { localStorage.setItem(KEY, k); } catch (e) { /* 무시 */ } }
+    const b = document.getElementById('tone-btn'); if (b) b.textContent = `🗣 말투 · ${label()} ▾`;
+    return k;
+  }
+  const label = () => (LIST.find(x => x.key === cur) || LIST[0]).label;
+  const current = () => cur;
+  const aiLabel = () => (cur === 'basic' ? 'AI 활용 풀이 · 오락용' : `AI 생성 · 검수된 풀이 · 오락용 (말투: ${label()})`);
+  function sheet() {
+    const old = document.getElementById('tone-sheet'); if (old) old.remove();
+    const el = document.createElement('div'); el.className = 'tone-sheet'; el.id = 'tone-sheet';
+    el.innerHTML = `<div class="ts-box" role="dialog" aria-label="말투 고르기"><h3>말투 고르기</h3><p class="ts-s">카드 뜻은 같고, 말하는 방식만 바뀌어요.</p>
+      ${LIST.map(x => `<button type="button" class="ts-opt${x.key === cur ? ' on' : ''}" data-tone="${x.key}"><span><b>${x.label}</b><small>${x.sub}</small></span><span>${x.key === cur ? '✓' : ''}</span></button>`).join('')}
+      <p class="ts-note">쉬운 설명·신비 말투 문장은 AI로 만든 뒤 검수한 글이에요. 재미로 보는 참고용이에요.</p></div>`;
+    el.addEventListener('click', async e => {
+      const o = e.target.closest('[data-tone]');
+      if (o) { const k = await set(o.dataset.tone); if (typeof BETA !== 'undefined') { BETA.track('tone_pick', { tone: k }); BETA.toast(`말투를 '${label()}'(으)로 바꿨어요`); } el.remove(); return; }
+      if (e.target === el) el.remove();
+    });
+    document.body.appendChild(el);
+  }
+  function mount() {
+    const f = document.getElementById('mb-form'); if (!f) { setTimeout(mount, 200); return; }
+    if (!document.getElementById('tone-btn')) {
+      f.insertAdjacentHTML('beforebegin', `<div class="tone-row"><button type="button" class="tone-btn" id="tone-btn" aria-label="말투 고르기">🗣 말투 · ${label()} ▾</button></div>`);
+      document.getElementById('tone-btn').addEventListener('click', () => { sheet(); if (typeof BETA !== 'undefined') BETA.track('tone_open', { tone: cur }); });
+    }
+  }
+  // 종합 풀이 끝에 AI·오락용 표시 (법무 12/4: 기본=AI 활용, 말투 문장=AI 생성·검수)
+  if (typeof renderReport === 'function') {
+    const _rp = renderReport;
+    renderReport = function () { const h = _rp.apply(this, arguments); return h + `<p class="ai-label">${aiLabel()}</p>`; };
+  }
+  mount();
+  let saved = 'basic'; try { saved = localStorage.getItem(KEY) || 'basic'; } catch (e) { /* 무시 */ }
+  if (saved !== 'basic') set(saved, false);
+  return { list: () => LIST.slice(), set, setSync, current, label, aiLabel, sheet };
+})();
+
+/* =========================================================
+ * 친구 초대 1단계 (2026-12-04, 대표 버튼 OK "예, 착수") — 서버 없이 0원
+ *  - 내 초대 코드(무작위, 개인정보 없음)를 붙인 링크를 공유 → 하루 1번 로데오 코인 보상
+ *  - 초대 링크로 들어온 방문은 ref_open 으로 측정 (친구의 첫 질문 확인·보상은 2단계 서버에서)
+ * ========================================================= */
+const INVITE = (() => {
+  const KEY = 'rodeo_ref_v1', GIFT = 10;
+  const day = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+  function read() { let o = null; try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; } if (!o || !o.code) { o = { code: Math.random().toString(36).slice(2, 10).padEnd(8, '0'), last: '' }; write(o); } return o; }
+  function write(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { /* 무시 */ } }
+  function link() {
+    const u = new URL(location.href); u.search = ''; u.hash = '';
+    u.searchParams.set('ref', read().code); u.searchParams.set('utm_source', 'invite'); u.searchParams.set('utm_medium', 'share'); u.searchParams.set('utm_content', 'ref');
+    return u.href;
+  }
+  function reward() { const o = read(); if (o.last === day()) return 0; o.last = day(); write(o); if (typeof COIN !== 'undefined') COIN.add(GIFT, '친구에게 앱 보내기'); return GIFT; }
+  async function share() {
+    const url = link(), text = '압구정 로데오 타로에서 카드 한 장 뽑아 봐요 🌙 재미로 보는 무료 타로예요';
+    let how = '';
+    try { if (navigator.share) { await navigator.share({ title: '압구정 로데오 타로', text, url }); how = 'share'; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    if (!how) { try { await navigator.clipboard.writeText(`${text}\n${url}`); how = 'copy'; } catch (e) { window.prompt('이 링크를 복사해서 친구에게 보내 주세요', url); how = 'prompt'; } }
+    const g = reward();
+    if (typeof BETA !== 'undefined') {
+      BETA.track('invite_share', { how, gift: g });
+      BETA.toast(how === 'copy' ? (g ? `링크를 복사했어요. 친구에게 붙여 넣어 주세요 · 🪙${g}코인 받았어요` : '링크를 복사했어요. 친구에게 붙여 넣어 주세요') : g ? `보내 줘서 고마워요 · 🪙${g}코인 받았어요` : '보내 줘서 고마워요. 코인은 하루 한 번이에요');
+    }
+  }
+  function mount() {
+    const box = document.getElementById('qs-box') || document.getElementById('sp-pick'); if (!box) { setTimeout(mount, 250); return; }
+    if (!document.getElementById('invite-btn')) {
+      box.insertAdjacentHTML('afterend', `<button type="button" class="invite-btn" id="invite-btn">🎁 친구에게 앱 보내기<small>보내면 하루 한 번 🪙${GIFT}코인을 드려요</small></button>`);
+      document.getElementById('invite-btn').addEventListener('click', share);
+    }
+    const list = document.querySelector('.mb-list');
+    if (list && !document.getElementById('invite-row')) {
+      list.insertAdjacentHTML('afterbegin', `<button type="button" class="mb-row" id="invite-row" style="text-align:left;cursor:pointer"><b>🎁 친구에게 앱 보내기</b><span>보내면 하루 한 번 🪙${GIFT}코인</span></button>`);
+      document.getElementById('invite-row').addEventListener('click', share);
+    }
+  }
+  // 초대 링크로 들어온 방문 기록 (내 코드로 들어온 건 빼고, 한 번만)
+  try {
+    const r = new URLSearchParams(location.search).get('ref');
+    if (r && /^[a-z0-9]{6,12}$/.test(r) && r !== read().code && !sessionStorage.getItem('rodeo_ref_seen')) {
+      sessionStorage.setItem('rodeo_ref_seen', '1');
+      if (typeof BETA !== 'undefined') BETA.track('ref_open', { ref: r });
+    }
+  } catch (e) { /* 무시 */ }
+  mount();
+  return { link, reward, share, code: () => read().code };
+})();
+</script>
 <script>
 /* 사주·별자리·궁합 결과 맨 끝에 "다음엔 뭘 볼까요?" 카드 (2026-11-21) — 결과가 끝나도 다음 길이 있도록 */
 (function () {

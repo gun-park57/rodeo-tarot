@@ -14,7 +14,7 @@ import websocket
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SITE_PORT, CDP_PORT = 8640, 9333
-MAIN_SKIP = {'tone', 'invite'}  # 본앱에 아직 없는 기능(대표 12/4: 딥링크만 본앱)
+MAIN_SKIP = set()  # 12/4 '본앱도 올려'로 말투·초대·딥링크 모두 본앱에 있음
 
 
 def serve():
