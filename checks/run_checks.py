@@ -67,9 +67,11 @@ def main():
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     results = []
     try:
-        for _ in range(50):
+        tabs = None
+        for _ in range(150):  # 엣지가 늦게 뜰 때가 있어 30초까지 기다림
             try: tabs = json.load(urllib.request.urlopen(f'http://127.0.0.1:{CDP_PORT}/json/list')); break
             except Exception: time.sleep(0.2)
+        if tabs is None: raise SystemExit('엣지 검사 브라우저가 뜨지 않음(다시 실행)')
         ws = [t for t in tabs if t.get('type') == 'page'][0]['webSocketDebuggerUrl']
         c = CDP(ws)
         c.call('Page.enable'); c.call('Runtime.enable')

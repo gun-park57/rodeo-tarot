@@ -4433,7 +4433,7 @@ const PKT = {
   maj_7: ['Succour, providence; war, triumph, presumption.', '도움, 섭리, 싸움, 승리, 자신만만함.', 'Riot, quarrel, dispute, litigation, defeat.', '소동, 다툼, 논쟁, 소송, 패배.'],
   maj_8: ['Power, energy, action, courage, magnanimity; complete success and honours.', '힘, 에너지, 행동, 용기, 너그러움, 완전한 성공과 명예.', 'Despotism, abuse of power, weakness, discord.', '독재, 힘의 남용, 나약함, 불화.'],
   maj_9: ['Prudence, circumspection; dissimulation.', '신중함, 조심성, 그리고 속내를 숨김.', 'Concealment, disguise, policy, fear, unreasoned caution.', '숨김, 위장, 계산, 두려움, 이유 없는 지나친 조심.'],
-  maj_10: ['Destiny, fortune, success, elevation, luck, felicity.', '운명, 행운, 성공, 상승, 운, 기쁨.', 'Increase, abundance, superfluity.', '늘어남, 풍부함, 넘침.'],
+  maj_10: ['Destiny, fortune, success, elevation, luck, felicity.', '운명, 행운, 성공, 도약, 운, 기쁨.', 'Increase, abundance, superfluity.', '늘어남, 풍부함, 넘침.'],
   maj_11: ['Equity, rightness, probity; triumph of the deserving side in law.', '공정, 옳음, 정직, 소송에서 옳은 쪽의 승리.', 'Legal complications, bigotry, bias, excessive severity.', '법적 문제, 편견, 치우침, 지나친 엄격함.'],
   maj_12: ['Wisdom, circumspection, discernment, trials, sacrifice, intuition.', '지혜, 조심성, 분별력, 시련, 희생, 직관.', 'Selfishness, the crowd, body politic.', '이기심, 군중, 사회 집단.'],
   maj_13: ['End, mortality, destruction, corruption.', '끝, 소멸, 파괴, 부패.', 'Inertia, sleep, lethargy, petrifaction; hope destroyed.', '무기력, 잠, 나른함, 굳어버림, 무너진 희망.'],
@@ -4655,7 +4655,7 @@ function renderReport() {
     ${v.q ? `<p class="rp-q">“${esc(v.q.replace(/\s*\([^)]*\)\s*$/, ''))}”</p>` : ''}
     ${READER.quick(v, tk, G)}
     ${READER.tell(v, tk, G)}
-    ${tk === 'stock' ? '<p class="rp-health">투자 조언이나 종목 추천이 아니에요. 재미로 보는 마음 점검이에요. 투자 판단은 꼭 직접 하세요.</p>' : ''}
+    ${tk === 'stock' ? '<p class="rp-health">투자 조언이나 종목 추천이 아니에요. 투자 판단과 결과의 책임은 본인에게 있어요.</p>' : ''}
     ${tk === 'health' ? '<p class="rp-health">타로는 컨디션 참고용이에요. 아프거나 걱정되는 증상이 있으면 꼭 병원에서 확인해요.</p>' : ''}
     ${dom && domAns ? `<p class="rp-pick"><b>${esc(dom.label)}</b>는 ${domAns}</p>` : ''}
     <details class="deep rd-more" open><summary>카드 한 장씩 자세히</summary>
@@ -5046,7 +5046,7 @@ const QC = (() => {
 (function () {
   const KEYS = ['로또', '복권', '집값', '부동산', '주식', '종목', '주가', '코인', '비트코인', '이더리움', 'ETF', '상장', '시세', '매수', '매도', '손절', '익절', '물렸', '삼성전자', '하이닉스', '테슬라', '엔비디아', '나스닥', '코스피', '코스닥'];
   const hi = TOPIC_DEF.findIndex(d => d.key === 'health');
-  TOPIC_DEF.splice(hi + 1, 0, { key: 'stock', ko: '종목', keys: KEYS });
+  TOPIC_DEF.splice(hi + 1, 0, { key: 'stock', ko: '투자 마음가짐', keys: KEYS });
   TOPIC_LABEL.stock = '🧭 투자 마음으로 보면';
   const MS = [
     ['새로운 설렘이 생겨요. 시작 전 내 원칙을 살펴봐요.', '설렘에 마음이 앞설 수 있어요. 근거부터 확인해요.'],
