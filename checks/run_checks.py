@@ -103,7 +103,7 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
-            if name == 'rq' and not a.dev: continue
+            # rq: 본앱 승격 전까지 dev·미리보기에서 돈다(MAIN_SKIP)
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']
