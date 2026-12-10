@@ -1,0 +1,69 @@
+<style>
+/* 추천 질문 리스트 (2026-12-06 타로앱 사업부, 호리AI 08·09 벤치마킹을 우리 방식으로) */
+.rq { margin: 18px 0 6px; }
+.rq h3 { margin: 0; font-size: 16px; color: var(--brass-hi, #E6C98D); }
+.rq .rq-s { margin: 2px 0 10px; font-size: 12.5px; color: #B9A9A0; }
+.rq-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.rq-tabs::-webkit-scrollbar { display: none; }
+.rq-tabs button { flex: none; padding: 7px 12px; border-radius: 999px; border: 1px solid rgba(201,164,106,.35); background: transparent; color: #D9CCC4; font-size: 13px; cursor: pointer; }
+.rq-tabs button.on { background: var(--brass, #C9A46A); border-color: var(--brass, #C9A46A); color: #1B1014; font-weight: 800; }
+.rq-list { display: grid; gap: 10px; margin-top: 10px; }
+.rq-card { padding: 14px; border-radius: 16px; border: 1px solid rgba(201,164,106,.25); background: rgba(255,255,255,.02); text-align: left; }
+.rq-card .rq-meta { margin: 0; font-size: 11.5px; color: #9A8F88; }
+.rq-card b { display: block; margin: 4px 0 4px; font-size: 15.5px; color: #F3E9E2; line-height: 1.4; }
+.rq-card .rq-d { margin: 0; font-size: 13px; color: #B9A9A0; line-height: 1.5; }
+.rq-card .rq-tags { display: flex; gap: 6px; margin: 10px 0 0; }
+.rq-card .rq-tags span { padding: 3px 9px; border-radius: 999px; font-size: 11.5px; border: 1px solid rgba(201,164,106,.4); color: var(--brass-hi, #E6C98D); }
+.rq-card .rq-go { display: block; width: 100%; margin-top: 10px; padding: 11px; border-radius: 12px; border: 0; background: rgba(201,164,106,.16); color: var(--brass-hi, #E6C98D); font-weight: 800; font-size: 14px; cursor: pointer; }
+</style>
+<script>
+/* 추천 질문 리스트 — 질문 1개 = 딥링크 q 키 1개 = 주제 1개 (데이터: window.RQ, head 에서 먼저 읽음)
+ * 누르면 질문을 채우고 3장 기본으로 바로 시작(사주 탭 일부는 사주·궁합 화면). GA4: rq_pick(q·tab), rq_tab(tab)
+ * '질문 N회'는 rq_counts.json(주간 집계가 만들 예정)의 실제 숫자, 30회 미만이면 숨김 */
+const RQV = (() => {
+  const TABS = [['contact', '📱 연락운'], ['love', '💕 연애'], ['money', '💰 금전'], ['work', '💼 일'], ['people', '🤝 관계'], ['today', '☀️ 오늘의 운세'], ['saju', '🔮 사주']];
+  const TAB_KO = Object.fromEntries(TABS.map(([k, v]) => [k, v.replace(/^\S+\s/, '')]));
+  const ICON = { 타로: '🃏 타로', 사주: '🔮 사주', 별자리: '✨ 별자리' };
+  const md = () => { const d = new Date(); return String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const inSeason = r => { if (!r.from) return true; const t = md(); return r.from <= r.to ? t >= r.from && t <= r.to : t >= r.from || t <= r.to; };
+  const list = () => (window.RQ || []).filter(inSeason);
+  const esc2 = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let counts = {}, cur = '';
+  try {
+    const src = (document.querySelector('script[src*="config.js"]') || {}).src || location.href;
+    fetch(new URL('rq_counts.json', src), { cache: 'no-store' }).then(r => (r.ok ? r.json() : {})).then(j => { counts = j || {}; if (cur) draw(cur); }).catch(() => { /* 없으면 숫자 숨김 */ });
+  } catch (e) { /* 무시 */ }
+  function draw(tab) {
+    cur = tab;
+    const box = document.getElementById('rq-box'); if (!box) return;
+    box.querySelectorAll('.rq-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    box.querySelector('.rq-list').innerHTML = list().filter(r => r.tab === tab).map(r => {
+      const n = counts[r.k] || 0;
+      return `<div class="rq-card" data-rq="${r.k}"><p class="rq-meta">${esc2(TAB_KO[r.tab])}${n >= 30 ? ` · 질문 ${n.toLocaleString()}회` : ''}</p><b>${esc2(r.q)}</b><p class="rq-d">${esc2(r.d)}</p><div class="rq-tags">${(r.tools || []).map(t => `<span>${ICON[t] || t}</span>`).join('')}</div><button type="button" class="rq-go">${r.go === 'saju' ? '사주로 보기' : r.go === 'compat' ? '궁합 보기' : '이 질문으로 카드 뽑기'}</button></div>`;
+    }).join('');
+  }
+  function pick(k) {
+    const r = list().find(x => x.k === k); if (!r) return;
+    if (typeof BETA !== 'undefined') BETA.track('rq_pick', { q: r.k, tab: r.tab });
+    if (r.go) { const b = [...document.querySelectorAll(`[data-quick="${r.go}"]`)].find(x => x.offsetParent !== null) || document.querySelector(`[data-quick="${r.go}"]`); if (b) b.click(); return; }
+    const inp = document.getElementById('mb-input'); if (!inp) return;
+    inp.value = r.q; inp.dispatchEvent(new Event('input'));
+    const three = document.querySelector('#sp-pick [data-sp="three"]'); if (three) three.click();
+  }
+  function mount() {
+    const after = document.getElementById('invite-btn') || document.getElementById('qs-box');
+    if (!after) { setTimeout(mount, 250); return; }
+    if (document.getElementById('rq-box')) return;
+    after.insertAdjacentHTML('afterend', `<section class="rq" id="rq-box" aria-label="추천 질문"><h3>추천 질문</h3><p class="rq-s">고르면 바로 카드를 뽑아요</p><div class="rq-tabs">${TABS.map(([k, v]) => `<button type="button" data-tab="${k}">${v}</button>`).join('')}</div><div class="rq-list"></div></section>`);
+    const box = document.getElementById('rq-box');
+    box.addEventListener('click', e => {
+      const t = e.target.closest('[data-tab]'); if (t) { draw(t.dataset.tab); if (typeof BETA !== 'undefined') BETA.track('rq_tab', { tab: t.dataset.tab }); return; }
+      const c = e.target.closest('[data-rq]'); if (c && e.target.closest('.rq-go, b, .rq-d')) pick(c.dataset.rq);
+    });
+    let start = ''; try { start = sessionStorage.getItem('rodeo_start') || ''; } catch (e) { /* 무시 */ }
+    draw(start === 'money' ? 'money' : 'contact');
+  }
+  mount();
+  return { list, pick, draw };
+})();
+</script>

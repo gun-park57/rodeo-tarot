@@ -208,6 +208,8 @@
     notes.push(`카드 문장 ${tones.length}말투 × 156 검사`);
     const q = '삼성전자 3개월 안에 오를까?';
     notes.push('주제 분류: ' + topicKey(q));
+    // 법무 §10: 주식·코인·로또·부동산·투자 질문은 모두 투자 마음가짐으로 가야 함(돈 주제로 새면 안 됨)
+    for (const x of ['주식 오를까?', '코인 지금 살까?', '로또 당첨될까?', '지금 생각하는 투자, 해도 될까?', '부동산 지금 사도 될까?', '비트코인 언제 팔까?']) if (topicKey(x) !== 'stock') bad.push(`분류 ${x} → ${topicKey(x)}`);
     const r = await reading('three', q, 3);
     // 카드 백과(더 알아보기 · 이런 사람 · 키워드)는 카드 일반 뜻이라 제외하고, 답·풀이·조언만 본다
     const cl = document.getElementById('chat-stream').cloneNode(true);
@@ -223,5 +225,39 @@
     return { name: 'stock', ok: r.ok && bad.length === 0 && !m.length && !tq.length && topicKey(q) === 'stock' && txt.includes('투자 조언이나 종목 추천이 아니에요') && !errs().length, notes: notes.concat(bad.slice(0, 20)), errs: errs() };
   }
 
-  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa, stock };
+  /* 추천 질문 리스트: 30개 주제 분류·문구 금지어·탭·누르면 시작·공유 링크 */
+  async function rq() {
+    const notes = [], bad = [];
+    const all = window.RQ || [];
+    const OK_ALT = { pass: ['work', 'study'] };
+    for (const r of all) {
+      if (r.go) continue;
+      const got = topicKey(r.q) || 'general', want = OK_ALT[r.k] || [r.t];
+      if (!want.includes(got)) bad.push(`주제 ${r.k}: "${r.q}" → ${got} (기대 ${want.join('/')})`);
+    }
+    for (const r of all) {
+      if (/(반드시|확실히|무조건|100%|틀림없)/.test(r.d + r.q)) bad.push(`단정 ${r.k}`);
+      if (r.t === 'stock' && STOCK_BAN.test(r.d + r.q)) bad.push(`투자 금지어 ${r.k}: ${r.d}`);
+    }
+    notes.push(`질문 ${all.length}개 · 주제·문구 문제 ${bad.length}건`);
+    const box = await until(() => $('#rq-box'), 6000);
+    const tabs = box ? box.querySelectorAll('.rq-tabs button').length : 0;
+    let perTab = [];
+    if (box) for (const b of box.querySelectorAll('.rq-tabs button')) { b.click(); await W(60); perTab.push(b.textContent.replace(/^\S+\s/, '') + ' ' + box.querySelectorAll('.rq-card').length); }
+    notes.push(`탭 ${tabs}개: ${perTab.join(' / ')}`);
+    // 공유 링크
+    let link = '';
+    try { userContext.customQuery = all[0].q; link = window.__shareLink ? window.__shareLink() : ''; } catch (e) { link = '오류 ' + e.message; }
+    notes.push('공유 링크: ' + link);
+    const linkOk = /[?&]q=contact/.test(link) && /utm_source=share/.test(link);
+    // 연락운 첫 카드 누르면 바로 시작
+    box && box.querySelector('[data-tab="contact"]').click(); await W(80);
+    const card = box && box.querySelector('.rq-card .rq-go'); if (card) card.click();
+    const sh = await until(() => $('#btn-shuffle'), 8000);
+    const inp = $('#mb-input');
+    notes.push(`누르면 섞기 화면=${!!sh} 질문="${inp ? inp.value : ''}"`);
+    return { name: 'rq', ok: all.length === 30 && bad.length === 0 && tabs === 7 && linkOk && !!sh && !errs().length, notes: notes.concat(bad.slice(0, 20)), errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa, stock, rq };
 })();

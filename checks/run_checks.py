@@ -13,8 +13,11 @@ import websocket
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-SITE_PORT, CDP_PORT = 8640, 9333
-MAIN_SKIP = set()  # 12/4 '본앱도 올려'로 말투·초대·딥링크 모두 본앱에 있음
+def _free_port():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); n = s.getsockname()[1]; s.close(); return n
+# 실행마다 빈 포트를 골라, 앞 검사가 중간에 끊겨 남은 엣지와 부딪히지 않게 함(12/6)
+SITE_PORT, CDP_PORT = _free_port(), _free_port()
+MAIN_SKIP = {'rq'}  # 추천 질문은 대표 확인 전까지 dev·미리보기에만  # 12/4 '본앱도 올려'로 말투·초대·딥링크 모두 본앱에 있음
 
 
 def serve():
@@ -92,6 +95,7 @@ def main():
             ('deeplink', None, free, -1),
             ('pwa', None, free, -1),
             ('stock', None, free, -1),
+            ('rq', None, free, -1),
             ('tone', None, free, -1),
             ('invite', None, free, -1),
         ]
@@ -99,6 +103,7 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
+            if name == 'rq' and not a.dev: continue
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
             boot_id = c.call('Page.addScriptToEvaluateOnNewDocument', source=boot_script(cfg, used))['identifier']
