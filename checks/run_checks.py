@@ -104,7 +104,6 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
-            if name == 'ny' and not a.dev: continue  # 미리보기 승격 때 이 줄을 지운다
             # rq: 12/12 본앱 승격 후 dev·미리보기·본앱 모두에서 돈다
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)
