@@ -229,7 +229,7 @@
   async function rq() {
     const notes = [], bad = [];
     const all = window.RQ || [];
-    const OK_ALT = { pass: ['work', 'study'] };
+    const OK_ALT = { pass: ['work', 'study', 'job'] }; // 12/19 취업·면접 주제(job) 추가
     for (const r of all) {
       if (r.go) continue;
       const got = topicKey(r.q) || 'general', want = OK_ALT[r.k] || [r.t];
