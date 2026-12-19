@@ -259,5 +259,41 @@
     return { name: 'rq', ok: all.length === 30 && bad.length === 0 && tabs === 7 && linkOk && !!sh && !errs().length, notes: notes.concat(bad.slice(0, 20)), errs: errs() };
   }
 
-  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa, stock, rq };
+  /* 2027 신년운세: 배너→시트→입력→리포트(12달·분야 4·토정비결)·삼재·충·200명 계산·타로 3장 이어 보기 */
+  async function ny() {
+    const notes = [], bad = [];
+    if (!window.NY) return { name: 'ny', ok: false, notes: ['NY 없음'], errs: errs() };
+    NY.mount(true);
+    const bn = await until(() => $('#ny-banner'), 6000);
+    notes.push('배너=' + !!bn + ' 시즌=' + NY.inSeason(new Date(2026, 11, 20)) + '/' + NY.inSeason(new Date(2027, 2, 2)));
+    bn && bn.click(); await W(120);
+    const f = $('[data-ny-form]');
+    notes.push('생일 없을 때 입력창=' + !!f);
+    if (f) { f.date.value = '1990-05-15'; f.time.value = '14:30'; f.gender.value = 'f'; f.querySelector('.ny-go').click(); }
+    await W(200);
+    const body = $('#ny-body'), txt = body ? body.innerText : '';
+    const mons = body ? body.querySelectorAll('.ny-months li').length : 0, areas = body ? body.querySelectorAll('.ny-area').length : 0;
+    notes.push(`리포트: 달 ${mons} · 분야 ${areas} · 토정비결=${/토정비결/.test(txt)} · 등급=${(body && body.querySelector('.ny-badge') || {}).textContent}`);
+    if (/(반드시|확실히|무조건|100%|틀림없)/.test(txt)) bad.push('단정 표현');
+    let saved = null; try { saved = JSON.parse(localStorage.getItem('rodeo_profile_v1')); } catch (e) { /* 무시 */ }
+    notes.push('내 정보에 저장=' + !!(saved && saved.date === '1990-05-15'));
+    // 삼재·충 확인: 1991-06-01(양띠, 입춘 뒤) → 날삼재 / 일지 축(丑)이면 충
+    const s1 = NY.calc({ date: '1991-06-01', notime: true, gender: 'm' });
+    if (s1.si !== 2) bad.push('양띠 날삼재 아님: ' + s1.si);
+    let fails = 0, chungOk = true;
+    for (let i = 0; i < 200; i++) {
+      const d = new Date(1950 + (i * 37) % 56, (i * 5) % 12, 1 + (i * 7) % 28), ds = d.toISOString().slice(0, 10);
+      try { const r = NY.calc({ date: ds, notime: i % 2 === 0, time: '09:10', gender: i % 3 ? 'f' : 'm' }); if (r.months.length !== 12) fails++; if (r.P.day.branch === 1 && !r.rel.some(x => x[0] === 'chung' && x[1] === '일지')) chungOk = false; NY.report({ date: ds, notime: true, gender: 'f' }); } catch (e) { fails++; if (fails < 3) bad.push(ds + ' ' + e.message); }
+    }
+    notes.push(`200명 계산 실패 ${fails} · 축 일지 충=${chungOk}`);
+    // 타로 3장 이어 보기
+    const tb = $('[data-ny-tarot]'); tb && tb.click();
+    const sh = await until(() => $('#btn-shuffle'), 8000);
+    const inp = $('#mb-input');
+    notes.push(`타로 이어 보기: 섞기=${!!sh} 질문="${inp ? inp.value : ''}" 시트 닫힘=${$('#ny-ov') ? $('#ny-ov').hidden : '?'}`);
+    const ok = !!bn && !!f && mons === 12 && areas === 4 && /토정비결/.test(txt) && /2027/.test(txt) && saved && saved.date === '1990-05-15' && !fails && chungOk && !!sh && !bad.length;
+    return { name: 'ny', ok: !!ok && !errs().length, notes: notes.concat(bad), errs: errs() };
+  }
+
+  window.__T = { matrix, biz, nx, tone, invite, deeplink, pwa, stock, rq, ny };
 })();

@@ -17,7 +17,7 @@ def _free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); n = s.getsockname()[1]; s.close(); return n
 # 실행마다 빈 포트를 골라, 앞 검사가 중간에 끊겨 남은 엣지와 부딪히지 않게 함(12/6)
 SITE_PORT, CDP_PORT = _free_port(), _free_port()
-MAIN_SKIP = set()  # 12/10 대표 컨펌으로 추천 질문도 본앱에 — 모든 검사를 본앱에서도 돈다
+MAIN_SKIP = {'ny'}  # 신년운세(12/19)는 대표 확인 전까지 dev에서만 — 추천 질문(rq)은 12/11 본앱 승격
 
 
 def serve():
@@ -96,6 +96,7 @@ def main():
             ('pwa', None, free, -1),
             ('stock', None, free, -1),
             ('rq', None, free, -1),
+            ('ny', None, free, -1),
             ('tone', None, free, -1),
             ('invite', None, free, -1),
         ]
@@ -103,6 +104,7 @@ def main():
         for name, opt, cfg, used in plan:
             if a.only and name != a.only: continue
             if a.main and name in MAIN_SKIP: continue
+            if name == 'ny' and not a.dev: continue  # 미리보기 승격 때 이 줄을 지운다
             # rq: 12/12 본앱 승격 후 dev·미리보기·본앱 모두에서 돈다
             c.call('Storage.clearDataForOrigin', origin=origin, storageTypes='all')
             if boot_id: c.call('Page.removeScriptToEvaluateOnNewDocument', identifier=boot_id)

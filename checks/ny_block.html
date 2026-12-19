@@ -1,0 +1,183 @@
+<style>
+/* 2027 신년운세 (2026-12-19 타로앱 사업부) — 로직만으로 계산(토큰 0원): 세운 십신·합충·삼재·월별 흐름·토정비결 + 타로 3장으로 이어 보기 */
+.ny-banner { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 0; padding: 13px 14px; border-radius: 16px; border: 1px solid rgba(230,201,141,.55); background: linear-gradient(135deg, rgba(201,164,106,.18), rgba(120,40,60,.22)); color: #F3E9E2; text-align: left; font: inherit; cursor: pointer; }
+.ny-banner i { font-style: normal; font-size: 26px; line-height: 1; }
+.ny-banner span { flex: 1; min-width: 0; }
+.ny-banner b { display: block; font-size: 15px; color: var(--brass-hi, #E6C98D); }
+.ny-banner small { display: block; margin-top: 2px; font-size: 12px; color: #B9A9A0; }
+.ny-banner em { font-style: normal; color: var(--brass-hi, #E6C98D); }
+.ny-ov { position: fixed; inset: 0; z-index: 9000; background: rgba(10,6,8,.72); display: flex; justify-content: center; align-items: flex-end; }
+.ny-ov[hidden] { display: none; }
+.ny-sheet { width: 100%; max-width: 560px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1B1014; border: 1px solid rgba(201,164,106,.35); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); color: #F3E9E2; }
+.ny-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.ny-top h3 { margin: 0; font-size: 18px; color: var(--brass-hi, #E6C98D); }
+.ny-x { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(201,164,106,.4); background: transparent; color: #F3E9E2; font-size: 18px; cursor: pointer; }
+.ny-sheet .ny-s { margin: 0 0 12px; font-size: 12.5px; color: #B9A9A0; }
+.ny-form label { display: block; margin: 10px 0 4px; font-size: 13px; color: #D8C9C0; }
+.ny-form input, .ny-form select { width: 100%; box-sizing: border-box; padding: 11px 12px; border-radius: 12px; border: 1px solid rgba(201,164,106,.35); background: rgba(255,255,255,.04); color: #F3E9E2; font: inherit; font-size: 16px; }
+.ny-form .ny-row { display: flex; gap: 8px; align-items: center; }
+.ny-form .ny-row input[type="time"] { flex: 1; }
+.ny-form .ny-chk { display: flex; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.ny-form .ny-chk input { width: auto; }
+.ny-go, .ny-tarot { display: block; width: 100%; margin-top: 14px; padding: 13px; border-radius: 14px; border: 0; background: var(--brass, #C9A46A); color: #1B1014; font: inherit; font-weight: 700; font-size: 15px; cursor: pointer; }
+.ny-err { margin: 8px 0 0; font-size: 13px; color: #F2A2A2; }
+.ny-card { margin: 12px 0 0; padding: 14px; border-radius: 16px; border: 1px solid rgba(201,164,106,.25); background: rgba(255,255,255,.03); }
+.ny-card h4 { margin: 0 0 6px; font-size: 15px; color: var(--brass-hi, #E6C98D); }
+.ny-card p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; }
+.ny-card .ny-t { font-size: 12.5px; color: #B9A9A0; }
+.ny-head { font-size: 16px !important; font-weight: 700; }
+.ny-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(201,164,106,.2); color: var(--brass-hi, #E6C98D); }
+.ny-areas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.ny-area { padding: 10px; border-radius: 12px; background: rgba(255,255,255,.04); font-size: 13px; line-height: 1.5; }
+.ny-area b { display: block; font-size: 13.5px; margin-bottom: 2px; }
+.ny-months { list-style: none; margin: 8px 0 0; padding: 0; }
+.ny-months li { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid rgba(201,164,106,.12); font-size: 13px; line-height: 1.5; }
+.ny-months li:first-child { border-top: 0; }
+.ny-months li b { flex: none; width: 38px; color: var(--brass-hi, #E6C98D); }
+.ny-months li.on { background: rgba(201,164,106,.08); }
+.ny-do { color: #BFE3C0; } .ny-dont { color: #F2B8B8; }
+.ny-foot { margin: 14px 0 0; font-size: 11.5px; color: #9A8F88; text-align: center; }
+@media (max-width: 360px) { .ny-areas { grid-template-columns: 1fr; } }
+</style>
+<script>
+/* 2027 신년운세 — 홈 배너(12/15~2/28) + 바닥에서 올라오는 시트. 생년월일은 내 정보(rodeo_profile_v1)를 같이 쓴다.
+ * 계산: 2027 정미(丁未)년 세운 천간·지지 십신, 일지·띠와 합/충, 삼재, 양력 달마다 월건 십신, 토정비결(음력), 할 일 1·조심 1.
+ * 말투: 단정 표현 완화 기준(…하기 좋아요 / …쪽으로 흘러요). GA4: ny_open(src), ny_view(grade), ny_tarot */
+const NY = (() => {
+  const Y = 2027;
+  const yp = pillarName(((Y - 4) % 60 + 60) % 60); // 정미
+  const STEM_H = ['甲', '乙', '丙', '丁', '戊', '己', '庚', '辛', '壬', '癸'];
+  const GOOD = ['식신', '정재', '정관', '정인', '편재'], CARE = ['겁재', '편관', '상관'];
+  const HAP = b => (13 - b) % 12, CHUNG = b => (b + 6) % 12;
+  const SAMJAE = { 0: [2, 3, 4], 4: [2, 3, 4], 8: [2, 3, 4], 5: [11, 0, 1], 9: [11, 0, 1], 1: [11, 0, 1], 2: [8, 9, 10], 6: [8, 9, 10], 10: [8, 9, 10], 11: [5, 6, 7], 3: [5, 6, 7], 7: [5, 6, 7] };
+  const AREA = [
+    ['love', '💞 연애·인연', g => g === 'm' ? ['정재', '편재'] : ['정관', '편관']],
+    ['money', '💰 돈', () => ['정재', '편재']],
+    ['work', '💼 일·자리', () => ['정관', '편관']],
+    ['study', '📚 공부·문서', () => ['정인', '편인']]
+  ];
+  const e = s => (typeof esc === 'function' ? esc(s) : String(s));
+  const first = s => String(s || '').split(/(?<=요\.)\s/)[0];
+  const track = (n, p) => { try { if (typeof BETA !== 'undefined') BETA.track(n, p || {}); } catch (x) { /* 무시 */ } };
+  const prof = () => { try { const p = JSON.parse(localStorage.getItem('rodeo_profile_v1') || 'null'); return p && p.date ? p : null; } catch (x) { return null; } };
+  function inSeason(d) { d = d || new Date(); const m = d.getMonth() + 1, day = d.getDate(); return (m === 12 && day >= 15) || m === 1 || m === 2; }
+
+  function calc(p) {
+    const t = p.notime ? '' : (p.time || '');
+    const P = withZone(p.city || 'seoul', p.date, t, () => sajuPillars({ dateStr: p.date, timeStr: t })).pillars;
+    const ds = P.day.stem, db = P.day.branch, tb = P.year.branch;
+    const sg = tenGod(ds, yp.stem), bg = tenGod(ds, BRANCH_MAIN_STEM[yp.branch]);
+    const rel = [];
+    if (HAP(db) === yp.branch) rel.push(['hap', '일지', '나 자신과 가까운 사람']);
+    if (CHUNG(db) === yp.branch) rel.push(['chung', '일지', '나 자신과 가까운 사람']);
+    if (tb !== db && HAP(tb) === yp.branch) rel.push(['hap', '띠', '집안·바깥 환경']);
+    if (tb !== db && CHUNG(tb) === yp.branch) rel.push(['chung', '띠', '집안·바깥 환경']);
+    const sj = SAMJAE[tb] || [], si = sj.indexOf(yp.branch);
+    let score = 0;
+    [sg, bg].forEach(g => { if (GOOD.includes(g)) score++; if (CARE.includes(g)) score--; });
+    rel.forEach(r => { score += r[0] === 'hap' ? 1 : -1; });
+    const grade = score >= 2 ? '활짝 열리는 해' : score >= 0 ? '차근차근 쌓는 해' : '다지며 가는 해';
+    const months = [];
+    for (let m = 1; m <= 12; m++) {
+      try { const mp = sajuPillars({ dateStr: `${Y}-${String(m).padStart(2, '0')}-15`, timeStr: '12:00' }).pillars.month; months.push({ m, mp, g: tenGod(ds, mp.stem) }); } catch (x) { /* 무시 */ }
+    }
+    let tj = null;
+    try { const [y, mm, dd] = p.date.split('-').map(Number); const b = solarToLunar(y, mm, dd); if (b) tj = tojeong(b, Y, TJ); } catch (x) { tj = null; }
+    return { P, ds, sg, bg, rel, si, tb, grade, score, months, tj };
+  }
+
+  function report(p) {
+    const R = calc(p), g = p.gender === 'm' ? 'm' : 'f';
+    const nm = p.name ? e(String(p.name).trim()) + '님의' : '나의';
+    const relTxt = R.rel.map(([k, w, who]) => k === 'hap'
+      ? `${w}(${BRANCHES[w === '띠' ? R.tb : R.P.day.branch]})와 올해 ${BRANCHES[yp.branch]}(未)가 <b>합</b>을 이뤄요. ${who} 쪽에서 손을 잡아 주는 일이 생기기 쉬워요.`
+      : `${w}(${BRANCHES[w === '띠' ? R.tb : R.P.day.branch]})와 올해 ${BRANCHES[yp.branch]}(未)가 <b>충</b>을 해요. ${who} 쪽에 변화·이동이 생기기 쉬워요. 이사·이직 같은 큰일은 한 번 더 따져 보고 정해요.`).join(' ');
+    const sam = R.si < 0 ? '' : `<p class="ny-t">🧧 ${BRANCHES[R.tb]}(${ANIMALS[R.tb]})띠는 2027년이 <b>${['들삼재(들어오는 해)', '눌삼재(머무는 해)', '날삼재(나가는 해)'][R.si]}</b>예요. ${R.si === 2 ? '삼재의 마지막 해라 그동안 묵은 일을 정리하기 좋은 해로 봐요.' : '큰 결정은 서두르지 말고 한 번 더 확인하는 해로 봐요.'} 겁낼 일이 아니라 조심성을 챙기라는 뜻이에요.</p>`;
+    const areas = AREA.map(([k, name, st]) => {
+      const S = st(g), y = [R.sg, R.bg].some(x => S.includes(x));
+      const ms = R.months.filter(x => S.includes(x.g)).map(x => x.m + '월');
+      return `<div class="ny-area"><b>${name}</b>${y ? '올해 기운이 들어와요. 해 보고 싶던 일을 꺼내기 좋아요.' : '해 전체로는 잔잔해요. 기회의 달에 집중해요.'}<br><span class="ny-t">기회의 달: ${ms.length ? ms.join(', ') : '조용한 해'}</span></div>`;
+    }).join('');
+    const now = new Date(), curM = now.getFullYear() === Y ? now.getMonth() + 1 : 0;
+    const months = R.months.map(x => `<li class="${x.m === curM ? 'on' : ''}"><b>${x.m}월</b><span>${e(x.g)} · ${e(first(SAJU_PLAIN[x.g]))}</span></li>`).join('');
+    const act = SAJU_ACT[R.sg] || ['', ''];
+    const tj = R.tj && R.tj.talk ? `<div class="ny-card"><h4>📜 2027 토정비결</h4><p class="ny-head">${e(R.tj.talk.head)}</p>${R.tj.talk.tags && R.tj.talk.tags.length ? `<p class="ny-t">${R.tj.talk.tags.map(x => '#' + e(x)).join(' ')}</p>` : ''}<p class="ny-t">음력 기준 · ${R.tj.code}괘</p></div>` : '';
+    track('ny_view', { grade: R.grade, score: R.score });
+    return `<div class="ny-card"><h4>${nm} 2027년 · ${yp.ko}(${STEM_H[yp.stem]}${BRANCHES_H[yp.branch]})년</h4>
+        <p><span class="ny-badge">${e(R.grade)}</span></p>
+        <p>올해 하늘 글자 ${STEMS[yp.stem]}(${STEM_H[yp.stem]})은 나에게 <b>${e(R.sg)}</b>, 땅 글자 ${BRANCHES[yp.branch]}(${BRANCHES_H[yp.branch]})는 <b>${e(R.bg)}</b>예요.</p>
+        <p>👉 상반기엔 ${e(SAJU_PLAIN[R.sg] || '')}</p><p>👉 하반기엔 ${e(SAJU_PLAIN[R.bg] || '')}</p>
+        ${relTxt ? `<p>${relTxt}</p>` : ''}${sam}</div>
+      <div class="ny-card"><h4>분야별 2027</h4><div class="ny-areas">${areas}</div></div>
+      <div class="ny-card"><h4>달마다 흐름 <span class="ny-t">(양력 · 그달 절기 기준)</span></h4><ul class="ny-months">${months}</ul></div>
+      ${tj}
+      <div class="ny-card"><h4>그래서 2027년엔</h4><p class="ny-do">✅ ${e(act[0])}</p><p class="ny-dont">⛔ ${e(act[1])}</p></div>
+      <button type="button" class="ny-tarot" data-ny-tarot>🃏 타로 3장으로 2027년 더 보기</button>
+      <p class="ny-foot">사주 계산은 앱 안에서 바로 해요(전통 명리 기준 자체 해석). 재미와 참고로만 봐 주세요.</p>`;
+  }
+
+  function form(p) {
+    p = p || {};
+    return `<form class="ny-form" data-ny-form>
+      <label>생년월일 (양력)</label><input type="date" name="date" value="${e(p.date || '')}" min="1930-01-01" max="2026-12-31" required>
+      <label>태어난 시각</label><div class="ny-row"><input type="time" name="time" value="${e(p.time || '')}"><label class="ny-chk"><input type="checkbox" name="notime"${p.notime ? ' checked' : ''}> 모름</label></div>
+      <label>성별</label><select name="gender"><option value="">선택</option><option value="f"${p.gender === 'f' ? ' selected' : ''}>여성</option><option value="m"${p.gender === 'm' ? ' selected' : ''}>남성</option></select>
+      <p class="ny-err" data-ny-err hidden></p>
+      <button type="submit" class="ny-go">2027 신년운세 보기</button></form>`;
+  }
+
+  let ov = null;
+  function sheet() {
+    if (ov) return ov;
+    document.body.insertAdjacentHTML('beforeend', `<div class="ny-ov" id="ny-ov" hidden><div class="ny-sheet" role="dialog" aria-modal="true" aria-label="2027 신년운세"><div class="ny-top"><h3>🐑 2027 신년운세</h3><button type="button" class="ny-x" data-ny-x aria-label="닫기">✕</button></div><p class="ny-s">정미년, 붉은 양의 해 · 생년월일로 바로 계산해요</p><div id="ny-body"></div></div></div>`);
+    ov = document.getElementById('ny-ov');
+    ov.addEventListener('click', ev => {
+      if (ev.target === ov || ev.target.closest('[data-ny-x]')) { close(); return; }
+      if (ev.target.closest('[data-ny-tarot]')) { tarot(); return; }
+    });
+    ov.addEventListener('submit', ev => {
+      const f = ev.target.closest('[data-ny-form]'); if (!f) return; ev.preventDefault();
+      const d = f.date.value, nt = f.notime.checked, tm = f.time.value, gd = f.gender.value, er = f.querySelector('[data-ny-err]');
+      const bad = !d ? '생년월일을 넣어 주세요.' : (!tm && !nt) ? '태어난 시각을 넣거나 "모름"을 눌러 주세요.' : !gd ? '성별을 골라 주세요.' : '';
+      if (bad) { er.textContent = bad; er.hidden = false; return; }
+      const old = prof() || {};
+      const p = Object.assign({}, old, { date: d, time: nt ? '' : tm, notime: nt, gender: gd, city: old.city || 'seoul', name: old.name || '' });
+      try { localStorage.setItem('rodeo_profile_v1', JSON.stringify(p)); } catch (x) { /* 저장 불가 */ }
+      draw(p);
+    });
+    return ov;
+  }
+  function draw(p) {
+    const body = document.getElementById('ny-body');
+    try { body.innerHTML = p && p.date && p.gender ? report(p) + `<p class="ny-foot"><button type="button" class="ny-x" style="width:auto;padding:0 12px;border-radius:999px;font-size:12px" data-ny-other>다른 생일로 보기</button></p>` : form(p); }
+    catch (x) { body.innerHTML = form(p) + '<p class="ny-err">계산하지 못했어요. 생년월일을 다시 확인해 주세요.</p>'; }
+    const o = body.querySelector('[data-ny-other]'); if (o) o.addEventListener('click', () => { body.innerHTML = form(p); });
+    body.closest('.ny-sheet').scrollTop = 0;
+  }
+  function open(src) {
+    sheet().hidden = false; document.documentElement.style.overflow = 'hidden';
+    draw(prof()); track('ny_open', { src: src || 'menu' });
+  }
+  function close() { if (ov) ov.hidden = true; document.documentElement.style.overflow = ''; }
+  function tarot() {
+    track('ny_tarot');
+    close();
+    const hb = document.querySelector('.mb-nav [data-tab="home"]'); if (hb && !document.getElementById('mb-input').offsetParent) hb.click();
+    setTimeout(() => {
+      const inp = document.getElementById('mb-input'); if (!inp) return;
+      inp.value = '2027년, 나에게 어떤 일이 찾아올까?'; inp.dispatchEvent(new Event('input'));
+      const three = document.querySelector('#sp-pick [data-sp="three"]'); if (three) three.click();
+    }, 80);
+  }
+  function mount(force) {
+    const at = document.querySelector('.mb-quick');
+    if (!at) { setTimeout(() => mount(force), 250); return; }
+    if (document.getElementById('ny-banner') || !(force || inSeason())) return;
+    at.insertAdjacentHTML('afterend', '<button type="button" class="ny-banner" id="ny-banner"><i>🐑</i><span><b>2027 신년운세</b><small>정미년 내 운 · 달마다 흐름 · 토정비결까지 무료</small></span><em>→</em></button>');
+    document.getElementById('ny-banner').addEventListener('click', () => open('banner'));
+  }
+  mount();
+  return { open, close, calc, report, mount, inSeason };
+})();
+window.NY = NY;
+</script>
