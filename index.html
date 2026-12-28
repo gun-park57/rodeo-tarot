@@ -794,6 +794,10 @@ details.deep p b { color: var(--text); margin-right: 4px; font-weight: 700; }
 .ch6-r b { color: var(--brass-hi); }
 .ch6-c { position: relative; border: 1px solid rgba(201,164,106,.3); border-radius: 12px; padding: 8px; text-align: center; }
 .ch6-c .bubble-art { float: none; width: 70%; height: auto; aspect-ratio: 5 / 8; margin: 0 auto 6px; display: block; }
+.ch6-mini .ch6-c { padding: 5px; }
+.ch6-mini .ch6-c .bubble-art { width: 42%; margin-bottom: 3px; }
+.ch6-mini .ch6-c p { margin: 0; line-height: 1.35; }
+.ch6-mini .ch6-r { margin: 7px 0 3px !important; }
 .ch6-c.ch-win { border: 2px solid var(--brass); box-shadow: 0 0 14px rgba(201,164,106,.3); background: rgba(201,164,106,.08); }
 .ch-deep i s { opacity: .65; margin-right: 3px; font-weight: 600; }
 /* 6장 스토리텔링 + 후킹 (2026-11-17, mock_story_v4) */
@@ -5239,34 +5243,22 @@ const QC = (() => {
   const MED_RE = /(진정제|안정제|수면제|수면유도|진통제|항우울|우울증약|신경안정|정신과\s?약|처방|복용|투약|약(?:을|은|이|\s*먹|\s*드|\s*끊|\s*줄)|약$)/;
   const STOP_RE = /(안\s?드|안\s?먹|끊|그만|말아|말까|줄이|줄여|안\s?챙)/;
   const IMPORTANT = /(사업|창업|이직|회사|직장|퇴사|진로|학교|대학|전공|결혼|이사|투자|주식|코인|유튜브|채널|매출|계약|가게|앱|부업|플레이리스트|브랜드|쇼핑몰|집|아파트|전세|월세)/;
-  const SURPRISE = { wands: '사람들이 먼저 찾아오는 순간', cups: '진짜 팬이 생기는 순간', swords: '판을 바꾸는 소식', pentacles: '처음으로 돈이 들어오는 시점' };
   // 12/28 대표 지적: 시험·편입·합격 질문에도 6장 비교. 합격 '결과'를 묻는 질문은 고르는 말(추천·고민) 대신 흐름 말로, 합격 단정 금지
   const EXAM = /(시험(?!관)|편입|합격|입시|면접|자격증|수능|임용|고시|붙을|붙기|붙는)/;
   const SURE = /(확실|반드시|무조건|붙어|붙을 거|합격할|합격해|합격이|가능성이 (아주 |매우 )?(높|낮)|떨어져|떨어질)/; // 합격 결과 질문에서 쓰지 않는 단정 말
   const isResultQ = (q, pair) => EXAM.test(q) && pair.some(x => /(합격|탈락|붙을|붙기|붙는|떨어지)/.test(x));
-  let LAST = null;
+  // 12/28: "우리 아들 편입합격 한양대 아니면 경희대" → 이름표는 한양대·경희대. 합격 말투는 떼어낸 앞말까지 보고 정한다
+  function nameTags(q, pair) {
+    const m = String(pair[0]).match(/^(.*(?:편입|합격|추합|입시|시험|면접|수시|정시)\S*)\s+(\S+)$/);
+    const other = String(pair[1]);
+    if (!m || /\s/.test(other) || /(편입|합격|추합|입시|시험|면접|수시|정시)/.test(other)) return { pair, result: isResultQ(q, pair) };
+    const school = x => /(대|대학|대학교|학과|과)$/.test(x);
+    const result = isResultQ(q, pair) || /(합격|추합)/.test(m[1]) || (/편입/.test(m[1]) && school(m[2]) && school(other));
+    return { pair: [m[2], other], result };
+  }
   const jgD = w => { const l = String(w).slice(-1); if (/\d/.test(l)) return '0136780'.includes(l); const x = l.charCodeAt(0) - 0xAC00; return x >= 0 && x < 11172 && x % 28 !== 0; };
   const roD = w => { const x = String(w).slice(-1).charCodeAt(0) - 0xAC00; return x >= 0 && x < 11172 && x % 28 && x % 28 !== 8 ? '으로' : '로'; };
   const baseD = c => c.type === 'major' ? c.ko : c.name.replace(/^\S+\s/, '');
-  function surprise(c) { return c.type === 'major' ? '생각보다 큰 변화' : SURPRISE[c.suit]; }
-  function deepHook(pair, win, c, result) {
-    if (result || win == null) return `<div class="ch-hook">
-      <p class="ch-hook-h">${result ? '어느 쪽 흐름이 더 가까운지' : '두 쪽이 비슷하게 나왔어요.'} <b>6장으로 같이</b> 살펴볼까요?</p>
-      <p>${esc(pair[0])} 쪽과 ${esc(pair[1])} 쪽을 나란히 놓고 봐요.</p>
-      <button type="button" class="ch-deep" data-deep="both"><span>두 쪽 6장으로 비교하기</span><i>${QUOTA_TAG()}</i></button>
-      <p class="ch-hook-n">카드 6장(각 3장)으로 지금 · 3개월 뒤 · 결과를 자리별로 비교해요.</p>
-    </div>`;
-    const w = pair[win], l = pair[1 - win], cn = baseD(c);
-    return `<div class="ch-hook">
-      <p class="ch-hook-h">그런데 <b>${esc(w)}</b>${roD(w)} 정했을 때, 앞으로 생기는 놀라운 일이 하나 보여요.</p>
-      <p>${esc(cn)} 카드가 ${esc(w)} 쪽에 나왔다는 건, <b>${esc(surprise(c))}</b>${jgD(surprise(c)) ? '이' : '가'} 가까이 와 있다는 뜻이거든요. 궁금하세요?</p>
-      <button type="button" class="ch-deep" data-deep="win"><span>${esc(w)}의 3개월 뒤 보기</span><i>${QUOTA_TAG()}</i></button>
-      <button type="button" class="ch-deep ch-deep2" data-deep="lose"><span>${esc(l)}${jgD(l) ? '이' : '가'} 밀린 진짜 이유 보기</span><i>${QUOTA_TAG()}</i></button>
-      <p class="ch-hook-n">카드 6장(각 3장)으로 지금 · 3개월 뒤 · 결과를 자리별로 비교해요.</p>
-    </div>`;
-  }
-  // 6장 비교는 항상 유료 상품 (2026-11-17 박건). 무료 질문 개수와 상관없음. 베타는 가격 없이 "무료"만 표시 (2026-11-21)
-  function QUOTA_TAG() { if (typeof COIN !== 'undefined') return COIN.tag(); return PRICE.label(); }
   // 비교 규칙 하나로: ① 정방향 > 거꾸로 ② 메이저 > 마이너 ③ 카드 점수
   function duel(a, b) {
     const up = c => !c.isReversed || c.lucky, sc = c => (typeof cardScore === 'function' ? cardScore(c) : 0);
@@ -5276,55 +5268,48 @@ const QC = (() => {
     if (Math.abs(sc(a) - sc(b)) > 0.05) return { win: sc(a) > sc(b) ? 0 : 1, why: '카드 뜻' };
     return { win: null, why: '' };
   }
-  function deep6(focus) {
-    const S = LAST; if (!S) return;
+  // 12/28 대표 결정: 중요한 질문은 버튼 없이 처음부터 각 3장. 코인·무료 질문 수는 쓰지 않는다 (2장 고르기와 같음)
+  function deep6(S) {
     userContext = { customQuery: S.q }; // 카드 풀이를 질문 주제(사업 등) 말로
     const used = new Set(); const pick = () => { let c; do { c = draw(); } while (used.has(c.id)); used.add(c.id); return c; };
     const A = [pick(), pick(), pick()], B = [pick(), pick(), pick()];
     const ROWS = ['지금', '3개월 뒤', '결과'];
     const res = ROWS.map((_, i) => duel(A[i], B[i]));
     const pts = [0, 0]; res.forEach((r, i) => { if (r.win != null) pts[r.win] += i === 2 ? 2 : 1; });
-    let fin = pts[0] === pts[1] ? (res[2].win != null ? res[2].win : S.win) : (pts[0] > pts[1] ? 0 : 1);
-    if (S.win == null || isResultQ(S.q, S.pair)) { deepBoth(S, A, B, ROWS, res, pts[0] === pts[1] && res[2].win == null ? null : fin, focus); return; }
+    const fin = pts[0] === pts[1] ? res[2].win : (pts[0] > pts[1] ? 0 : 1);
+    if (S.result || fin == null) { deepBoth(S, A, B, ROWS, res, fin); return; }
     const P = S.pair, w = P[fin], l = P[1 - fin];
     let N = '고객님'; try { const p = JSON.parse(localStorage.getItem('rodeo_profile_v1') || 'null'); if (p && p.name) N = String(p.name).trim() + '님'; } catch (e) { /* 무시 */ }
-    const kt = c => esc(String(typeof keyText === 'function' ? keyText(c) : '').split(/(?<=[.!?])\s/)[0]);
     const tagOf = c => `<span class="src">${c.type === 'major' ? '메이저' : '마이너'}</span> <span class="src">${!c.isReversed ? '정방향' : c.lucky ? '거꾸로·좋은 뜻' : '거꾸로'}</span>`;
     const cell = (c, on) => `<div class="ch6-c${on ? ' ch-win' : ''}">${art(c)}<p class="font-bold gold-text">${esc(nm(c))}</p><p>${tagOf(c)}</p></div>`;
     const rows = ROWS.map((r, i) => `<p class="ch6-r">${r}${res[i].win != null ? ` · <b>${esc(P[res[i].win])}</b> 승` : ' · 무승부'}</p><div class="ch-grid">${cell(A[i], res[i].win === 0)}${cell(B[i], res[i].win === 1)}</div>`).join('');
     const rowSay = ROWS.map((r, i) => `${r}${r === '지금' ? '은' : '는'} ${res[i].win != null ? esc(P[res[i].win]) : '비김'}`).join(', ');
-    // 후킹에서 한 약속에 답하기: 2장에서 이긴 쪽(H)의 카드가 말한 '놀라운 일'이 언제 오는지 + 그 쪽 3개월 뒤 카드
-    const H = P[S.win], H3 = (S.win === 0 ? A : B)[1], h3good = (typeof cardScore === 'function' ? cardScore(H3) : 0) > -0.15;
-    const when = typeof READER !== 'undefined' ? READER.timing(S.card).text : '';
-    const reveal = `아까 <b>${esc(H)}</b> 쪽 ${esc(baseD(S.card))} 카드가 <b>${esc(surprise(S.card))}</b>${jgD(surprise(S.card)) ? '을' : '를'} 말한다고 했죠. 그 시기는 <b>${esc(when)}</b> 보여요. `
-      + (h3good ? `3개월 뒤 자리에도 <b>${esc(nm(H3))}</b> 카드가 나와서 힘을 실어줘요. ${kt(H3)}` : `다만 3개월 뒤 자리에 <b>${esc(nm(H3))}</b> 카드가 나왔어요. ${kt(H3)} 이 부분은 미리 대비하셔야 해요.`);
-    // '밀린 이유' 버튼은 처음 2장에서 진 쪽(IL)에 답한다
-    const IL = P[1 - S.win], ILr = (S.win === 0 ? B : A)[2];
-    const loseWhy = fin === 1 - S.win
-      ? `처음엔 <b>${esc(IL)}</b>${jgD(IL) ? '이' : '가'} 밀렸지만, 6장으로 보니 결과 자리의 <b>${esc(nm(ILr))}</b> 카드가 받쳐줘서 뒤집혔어요. ${kt(ILr)}`
-      : `<b>${esc(IL)}</b>${jgD(IL) ? '이' : '가'} 밀린 진짜 이유는 결과 자리의 <b>${esc(nm(ILr))}</b> 카드예요. ${kt(ILr)}`;
-    const changed = fin !== S.win ? ` 처음 2장에서는 ${esc(P[S.win])} 쪽이었는데, 깊게 보니 ${esc(w)} 쪽이 더 단단해요.` : '';
     // 2026-11-17 스토리텔링 + 후킹 틀 (story_deep.js). 실패하면 아래 기존 요약으로
     let storyHtml = '';
     try {
       const tk = (typeof topicKey === 'function' && topicKey(S.q)) || 'general';
       const G = ((typeof GUIDE !== 'undefined' && (GUIDE[tk] || GUIDE.general)) || { yes: { do: ['', ''], dont: '' } }).yes;
-      storyHtml = typeof STORY !== 'undefined' ? STORY.deep({ P, A, B, fin, res, ROWS, tk, G, first: S.win }) : '';
+      storyHtml = typeof STORY !== 'undefined' ? STORY.deep({ P, A, B, fin, res, ROWS, tk, G, first: fin }) : '';
     } catch (e) { storyHtml = ''; if (window.console) console.warn('story', e); }
-    if (storyHtml) botMsg(storyHtml);
-    else botMsg(`<div class="space-y-1.5"><p class="text-xs gold-text font-bold">양자택일 깊은 비교 · 6장</p>
-      <div class="ch6-head"><span>${esc(P[0])}</span><span>${esc(P[1])}</span></div>
-      ${rows}
-      <p class="ch-pick">최종 추천은 <b>${esc(w)}</b>${jgD(w) ? '이에요' : '예요'}</p>
-      <p class="ch-why">${esc(N)}, 6장을 자리별로 비교해 보면 ${rowSay} 쪽이 이겼어요.${changed} 결과 자리에 점수를 두 배로 줘서 최종 추천은 <b>${esc(w)}</b>${jgD(w) ? '이에요' : '예요'}.</p>
-      <p class="ch-why">${focus === 'lose' ? loseWhy + '</p><p class="ch-why">' + reveal : reveal + '</p><p class="ch-why">' + loseWhy}</p>
-      <p class="text-[11px] text-purple-300/70">자리마다 메이저 → 정방향 → 카드 뜻 순서로 비교했어요. 재미와 참고용이에요.</p></div>`);
-    if (typeof BETA !== 'undefined') BETA.track('choice_deep_open', { focus });
-    setPanel(`<div class="flex flex-col gap-2.5"><button type="button" class="mb-home-row" data-go="home">🏠 처음으로 · 새 질문하기</button></div>`);
+    // 카드 6칸은 위 표에서 보여 주므로 이야기 안의 같은 표는 뺀다
+    storyHtml = storyHtml.replace(/<p class="st-ok"><i>✓<\/i><b>타로 6장<\/b>[\s\S]*?<div class="st-panel st-six">[\s\S]*?<\/div>/, '');
+    const plain = `<p class="ch-pick">제 추천은 <b>${esc(w)}</b>${jgD(w) ? '이에요' : '예요'}</p>
+      <p class="ch-why">${esc(N)}, 6장을 자리별로 비교해 보면 ${rowSay} 쪽이 이겼어요. 결과 자리에 점수를 두 배로 줬어요.</p>
+      <p class="text-[11px] text-purple-300/70">자리마다 메이저 → 정방향 → 카드 뜻 순서로 비교했어요. 재미와 참고용이에요.</p>`;
+    show6(S, rows, storyHtml || plain);
+  }
+  function show6(S, rows, tail) {
+    botMsg(`<div class="space-y-1.5 ch6-mini"><p class="text-xs gold-text font-bold">양자택일 타로 · 6장</p>
+      <div class="ch6-head"><span>${esc(S.pair[0])}</span><span>${esc(S.pair[1])}</span></div>
+      ${rows}</div>${tail}`);
+    if (typeof BETA !== 'undefined') { BETA.track('choice_pick'); BETA.track('choice_deep_open', { focus: 'direct' }); }
+    setPanel(`<div class="flex flex-col gap-2.5"><button type="button" class="qc-sug" data-again>🔄 다시 뽑기</button>
+      <button type="button" class="mb-home-row" data-go="home">🏠 처음으로 · 새 질문하기</button></div>`);
+    panel.querySelector('[data-again]').addEventListener('click', () => choose(S.q, S.raw));
     if (typeof readFrom === 'function') { readFrom(); setTimeout(() => typeof readDone === 'function' && readDone(), 800); }
   }
-  function deepBoth(S, A, B, ROWS, res, fin, focus) {
-    const P = S.pair, result = isResultQ(S.q, P);
+  function deepBoth(S, A, B, ROWS, res, fin) {
+    const P = S.pair, result = S.result;
     let N = '고객님'; try { const p = JSON.parse(localStorage.getItem('rodeo_profile_v1') || 'null'); if (p && p.name) N = String(p.name).trim() + '님'; } catch (e) { /* 무시 */ }
     const first = c => String(typeof keyText === 'function' ? keyText(c) : '').split(/(?<=[.!?])\s/)[0];
     const calm = x => (result && SURE.test(x)) ? '결과는 발표로 확인해야 해요.' : x;
@@ -5335,32 +5320,20 @@ const QC = (() => {
     const rows = ROWS.map((r, i) => `<p class="ch6-r">${r}${res[i].win != null ? ` · <b>${esc(P[res[i].win])}</b> 쪽이 더 밝아요` : ' · 비슷해요'}</p><div class="ch-grid">${cell(A[i], res[i].win === 0)}${cell(B[i], res[i].win === 1)}</div>`).join('');
     const pick = fin == null ? '6장으로 봐도 두 쪽 흐름이 팽팽해요' : result ? `6장으로 보면 <b>${esc(P[fin])}</b> 쪽 흐름이 조금 더 가까워요` : `6장으로 보면 <b>${esc(P[fin])}</b> 쪽에 힘이 조금 더 실려요`;
     const side = (k, c, s) => `<p class="ch-why"><b>${esc(P[k])}</b> 쪽 결과 자리에는 <b>${esc(nm(c))}</b> 카드가 나왔어요. ${esc(s)}</p>`;
-    botMsg(`<div class="space-y-1.5"><p class="text-xs gold-text font-bold">두 쪽 비교 · 6장</p>
-      <div class="ch6-head"><span>${esc(P[0])}</span><span>${esc(P[1])}</span></div>
-      ${rows}
-      <p class="ch-pick">${pick}</p>
+    show6(S, rows, `<div class="space-y-1.5"><p class="ch-pick">${pick}</p>
       <p class="ch-why">${esc(N)}, 지금 · 3개월 뒤 · 결과를 두 쪽 나란히 놓고 봤어요. 결과 자리를 가장 무겁게 읽었어요.</p>
       ${side(0, A[2], ta)}${side(1, B[2], tb)}
-      <p class="ch-why">${result ? '카드는 흐름을 읽는 재미예요. 합격 여부를 알려 주지는 않아요. 발표 일정과 등록 마감일은 학교나 기관 공지에서 꼭 확인하세요.' : '두 쪽 차이가 크지 않으니 내 사정에 맞는 쪽을 천천히 골라 보세요.'}</p>
+      <p class="ch-why">${result ? '📝 카드는 흐름을 읽는 재미예요. 합격 여부를 알려 주지는 않아요. 발표 일정, 추가 합격 안내, 등록 마감일은 학교나 기관 공지에서 꼭 확인하세요.' : '두 쪽 차이가 크지 않으니 내 사정에 맞는 쪽을 천천히 골라 보세요.'}</p>
       <p class="text-[11px] text-purple-300/70">자리마다 메이저 → 정방향 → 카드 뜻 순서로 비교했어요. 재미와 참고용이에요.</p></div>`);
-    if (typeof BETA !== 'undefined') BETA.track('choice_deep_open', { focus });
-    setPanel(`<div class="flex flex-col gap-2.5"><button type="button" class="mb-home-row" data-go="home">🏠 처음으로 · 새 질문하기</button></div>`);
-    if (typeof readFrom === 'function') { readFrom(); setTimeout(() => typeof readDone === 'function' && readDone(), 800); }
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-deep]'); if (!b || !LAST || busy) return;
-    const focus = b.dataset.deep;
-    document.querySelectorAll('[data-deep]').forEach(x => { x.disabled = true; });
-    if (typeof BETA !== 'undefined') BETA.track('choice_deep_click', { focus });
-    userMsg(focus === 'both' ? `${LAST.pair[0]} 쪽과 ${LAST.pair[1]} 쪽, 6장으로 같이 비교해줘` : focus === 'lose' ? `${LAST.pair[1 - LAST.win]}가 밀린 이유 보여줘` : `${LAST.pair[LAST.win]}의 3개월 뒤 보여줘`);
-    const go = () => { loadingPanel('6장 뽑는 중...'); setTimeout(() => deep6(focus), 900); };
-    if (typeof BETA !== 'undefined') { BETA.track('paywall_view', { spread: 'choice_deep' }); BETA.pay('choice_deep', go); }
-    else go();
-  });
 
   /* ---------- 3. 양자택일: "짜장 먹을까 짬뽕 먹을까" ---------- */
-  function choose(q, pair) {
-    userMsg(q); loadingPanel('두 장 뽑는 중...');
+  function choose(q, raw) {
+    const tags = nameTags(q, raw), pair = tags.pair;
+    const MED = MED_RE.test(q);
+    const BIG6 = !MED && (IMPORTANT.test(q) || (EXAM.test(q) && !WEAR_RE.test(q) && !FOOD_RE.test(q)));
+    const INVEST_Q = /(주식|코인|비트코인|종목|매수|매도|ETF|etf|선물|가상화폐)/.test(q);
+    userMsg(q); loadingPanel(BIG6 && !INVEST_Q ? '여섯 장 뽑는 중...' : '카드 뽑는 중...');
     setTimeout(() => {
       const ca = draw(); let cb = draw(); while (cb.id === ca.id) cb = draw();
       const sa = typeof cardScore === 'function' ? cardScore(ca) : 0, sb = typeof cardScore === 'function' ? cardScore(cb) : 0;
@@ -5377,6 +5350,8 @@ const QC = (() => {
       if (ma !== mb) { win = ma ? 0 : 1; reason = '흐름 자체가 더 크게 받쳐주는'; }
       else if (fa !== fb) { win = fa ? 0 : 1; reason = '막힘 없이 바로 풀리는'; }
       else if (Math.abs(sa - sb) > 0.05) { win = sa > sb ? 0 : 1; reason = '조금 더 편하게 풀리는'; }
+      // 중요한 질문은 여기서 바로 6장. 사고파는 질문이 비슷하게 나오면 지금처럼 2장 결과만
+      if (BIG6 && (win != null || !INVEST_Q)) { deep6({ q, raw, pair, result: tags.result }); return; }
       const META = c => (typeof CARD_META !== 'undefined' && CARD_META[c.id]) || null;
       const kt1 = c => String(typeof keyText === 'function' ? keyText(c) : '').split(/(?<=[.!?])\s/)[0];
       const dot = t => (t && !/[.!?]$/.test(t) ? t + '.' : t || '');
@@ -5387,7 +5362,7 @@ const QC = (() => {
       const okBox = t => t && /요[.!?]?$/.test(t) && !/나와요|뜻하기도|숫자|상징/.test(t);
       const boxOf = c => [qtk ? metaAt(c, 1) : '', dot(first(qtk && typeof topicLine === 'function' ? topicLine(c, qtk) : '')), metaAt(c, 0), metaAt(c, 1)].find(t => okBox(t) && t !== lineOf(c)) || '';
       const ctag = c => `<span class="src">${esc(base(c))}${c.isReversed ? ' 거꾸로' : ''}</span>`;
-      const RESULT = isResultQ(q, pair);
+      const RESULT = tags.result;
       const same = (x, y) => String(x).replace(/[\s.!?]/g, '') === String(y).replace(/[\s.!?]/g, '');
       const soft = (c, x) => (!RESULT || !SURE.test(x)) ? x : [metaAt(c, 1), metaAt(c, 0), kt1(c)].find(y => y && !SURE.test(y)) || '결과는 발표로 확인해야 해요.';
       const s0 = soft(ca, lineOf(ca)); let s1 = soft(cb, lineOf(cb)); if (same(s1, s0)) s1 = [metaAt(cb, 1), kt1(cb), metaAt(cb, 0)].find(x => x && !same(x, s0) && !(RESULT && SURE.test(x))) || s1;
@@ -5406,7 +5381,6 @@ const QC = (() => {
       const pick = win == null ? (RESULT ? '두 쪽 흐름이 비슷하게 나왔어요' : '둘 다 비슷해요. 지금 더 끌리는 쪽이 정답이에요') : RESULT ? `지금 카드 흐름은 <b>${esc(pair[win])}</b> 쪽에 더 가까워요` : `제 추천은 <b>${esc(pair[win])}</b>${yo(pair[win])}`;
       let verdict = `<p class="ch-pick">${pick}</p><p class="ch-why">${openQ} ${win == null ? `${why}${RESULT ? '' : ' 지금 더 끌리는 쪽을 고르시면 돼요.'}` : why}</p>${RESULT ? '<p class="ch-why">📝 발표 일정, 추가 합격 안내, 등록 마감일을 학교나 기관 공지에서 확인해 두세요. 카드는 합격 여부를 알려 주지 않아요.</p>' : ''}`;
       // 약 질문 (2026-11-20 박건: 답은 분명하게, 대신 끊는 쪽은 "의사와 줄여보기"로, 바로 아래 안내문)
-      const MED = MED_RE.test(q);
       if (MED) {
         const M = c => (typeof CARD_META !== 'undefined' && CARD_META[c.id]) || null;
         const read = c => { const m = M(c); if (!m) return ''; const g = !c.isReversed || c.lucky; return `${m.sym}이에요. ${(g ? m.up : m.rv)[1]}`; };
@@ -5422,18 +5396,14 @@ const QC = (() => {
           <div class="ch-teach"><p class="ch-th">두 카드, 이렇게 읽어요</p>${det}</div>
           <p class="ch-med">타로는 재미로 보는 참고용이에요. 약은 처방한 의사와 함께 정해주세요.</p>`;
       }
-      // 사고팔기 질문은 비슷한 결과일 때 6장 버튼을 새로 만들지 않고, 면접 옷·음식 고르기는 시험 낱말만으로 켜지 않음
-      const SHOW6 = !MED && (IMPORTANT.test(q) || (EXAM.test(q) && !WEAR_RE.test(q) && !FOOD_RE.test(q))) && (win != null || !/(주식|코인|비트코인|종목|매수|매도|ETF|etf|선물|가상화폐)/.test(q));
       botMsg(`<div class="space-y-1.5"><p class="text-xs gold-text font-bold">양자택일 타로</p>
         <div class="ch-grid">${row(ca, pair[0], sa, 0)}${row(cb, pair[1], sb, 1)}</div>
         ${verdict}
-        <p class="text-[11px] text-purple-300/70">먼저 말한 쪽이 왼쪽 카드예요. 재미와 참고용이에요.</p>
-        ${SHOW6 ? deepHook(pair, win, win ? cb : ca, RESULT) : ''}</div>`);
+        <p class="text-[11px] text-purple-300/70">먼저 말한 쪽이 왼쪽 카드예요. 재미와 참고용이에요.</p></div>`);
       if (typeof BETA !== 'undefined') BETA.track('choice_pick');
-      if (SHOW6) { LAST = { q, pair, win, card: win ? cb : ca }; if (typeof BETA !== 'undefined') BETA.track('choice_hook_view'); }
       setPanel(`<div class="flex flex-col gap-2.5"><button type="button" class="qc-sug" data-again>🔄 다시 뽑기</button>
         <button type="button" class="mb-home-row" data-go="home">🏠 처음으로 · 새 질문하기</button></div>`);
-      panel.querySelector('[data-again]').addEventListener('click', () => choose(q, pair));
+      panel.querySelector('[data-again]').addEventListener('click', () => choose(q, raw));
       if (typeof readFrom === 'function') { readFrom(); setTimeout(() => typeof readDone === 'function' && readDone(), 800); }
     }, 700);
   }
@@ -8829,6 +8799,21 @@ const PWA = (() => {
   // 서비스워커: 첫 화면을 보관해 홈 화면 앱이 바로 열리게
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* 없어도 앱은 그대로 */ }));
+  }
+  // 12/28: 열어 둔 화면으로 돌아왔을 때 새 버전이 올라와 있으면 알려만 준다
+  if (/^https?:$/.test(location.protocol)) {
+    const stamp = () => fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(r => (r.ok ? r.headers.get('last-modified') : null)).catch(() => null);
+    let first = null, asked = 0; stamp().then(v => { first = v; });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !first || Date.now() - asked < 60000 || document.getElementById('new-ver')) return;
+      asked = Date.now();
+      stamp().then(v => {
+        if (!v || v === first || document.getElementById('new-ver')) return;
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'new-ver'; b.textContent = '새 버전이 있어요 · 새로고침';
+        b.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;white-space:nowrap;padding:10px 16px;border-radius:999px;border:1px solid #c9a46a;background:#1b1426;color:#f3e9d2;font-size:14px;font-weight:700';
+        b.addEventListener('click', () => location.reload()); document.body.appendChild(b);
+      });
+    });
   }
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; });
   addEventListener('appinstalled', () => { T('pwa_installed'); const s = get('rodeo_pwa_v1', {}); s.done = 1; put('rodeo_pwa_v1', s); hideBar(); });
