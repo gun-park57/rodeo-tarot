@@ -12,6 +12,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  if (url.pathname.startsWith(new URL('saju/', self.registration.scope).pathname)) return; /* 압구정 사주는 따로 도는 앱이라 보관하지 않는다 */
   if (/\.(webp|png|jpg)$/i.test(url.pathname)) {
     e.respondWith(caches.open(CACHE).then(async c => {
       const hit = await c.match(req); if (hit) return hit;
